@@ -1,0 +1,21 @@
+name: Live keys proof
+# Practice copy only. It asks for a test key that is kept the way Todoclaw's live keys are kept.
+# From main it must get the key. From any other branch GitHub must refuse. The value is a plain word.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  proof:
+    name: Ask for the test key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: live
+      deployment: false
+    steps:
+      - name: The test key arrived
+        env:
+          TEST_KEY: ${{ secrets.TEST_KEY }}
+        run: test -n "$TEST_KEY"

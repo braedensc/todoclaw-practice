@@ -1,0 +1,414 @@
+name: CI
+
+# Layer 3 of the security/quality model — the unbypassable gate (--no-verify can't skip it).
+# Four parallel jobs run on every push to main and every PR:
+#   - "Secret scan + forbidden paths" — secretlint + planning/.env path gate (Stage 1)
+#   - "Lint"      — ESLint + Prettier check        (Stage 2 PR #2 tooling)
+#   - "Typecheck" — tsc -b                          (Stage 2 PR #2 tooling)
+#   - "Test"      — Vitest (unit + component)       (Stage 2 PR #2 tooling)
+#   - "Deno"      — deno check + deno test (edge functions — the tree tsc/eslint skip)
+# Each job's `name:` IS the required-status-check context. After this PR merges, add
+# "Lint", "Typecheck", and "Test" to main's required checks (see docs/SERVICES.md /
+# ADR-0010) — only once they've reported, or open PRs would wedge waiting on them.
+
+on:
+  push:
+    branches: [main]
+  # Run on every PR regardless of base branch — so stacked PRs (base != main) are gated too,
+  # not just PRs that target main directly. `labeled`/`unlabeled` are included so the
+  # "Hooks change guard" below re-evaluates the moment a `hooks-change` label is added or
+  # removed (the default PR activity types — opened/synchronize/reopened — don't cover labels).
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # Started by hand, or by dependabot-merge.yml right after it merges. A merge made with a
+  # workflow's own token starts no `push` run, so without this `main` would go untested
+  # after one, and `Deploy (prod)` waits for a green run here. On `main` this is the run a
+  # push would have started; the two pull-request-only jobs skip themselves.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-and-paths:
+    name: Secret scan + forbidden paths
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The cyrus-setup/teardown patterns are here for a reason that is not obvious from
+      # the filename: if a worktree ROOT contains one, the dispatcher EXECUTES it on
+      # worktree creation, with the full daemon environment, OUTSIDE the OS sandbox,
+      # before the agent session exists, and with no config key to opt out. It is
+      # discovered from the checked-out BRANCH, so branch-write access to a managed
+      # repository would be arbitrary code execution with every secret the daemon holds.
+      #
+      # This cannot live in a PreToolUse hook: a hook constrains the agent, and this runs
+      # before there is an agent. CI is the only layer that reads a branch's contents
+      # independently of who wrote them. Matched in any directory rather than only the
+      # root: a file that can be moved to the root should not pass review either. The
+      # `.pem` and `.key` patterns keep key material out of the tree for the same reason. The
+      # match ignores case (`grep -i`): the dispatcher runs on macOS, whose default filesystem is
+      # case-insensitive, so `Cyrus-Setup.SH` in a worktree root answers a lookup for
+      # `cyrus-setup.sh`.
+      # (The kit's docs/SECURITY.md carries the reasoning.)
+      - name: Block forbidden paths (planning/, real .env, key material, setup scripts)
+        run: |
+          # -z, then one name a line: git quotes a name holding a non-ASCII character, and
+          # a quoted `"planning/\303\251.md"` matched nothing.
+          FORBIDDEN=$(git ls-files -z | tr '\0' '\n' \
+            | grep -i -E '^planning/|(^|/)\.env|\.pem$|\.key$|(^|/)cyrus-(setup|teardown)\.(sh|ps1|cmd|bat)$' \
+            | grep -i -v -E '(^|/)\.env\.example$' \
+            || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Forbidden files are tracked in git:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+
+      - name: secretlint (scan all tracked files)
+        run: git ls-files -z | xargs -0 npx secretlint --secretlintrc .secretlintrc.json
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Prettier (check)
+        run: npm run format:check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: tsc -b
+        run: npm run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Vitest (unit + component)
+        run: npm test
+
+  # Deno edge-function gate. The frontend jobs above SKIP supabase/functions/ (tsc -b + eslint
+  # ignore that tree — it runs Deno, not Node), so until now nothing in CI type-checked or tested
+  # the server-side capability/guardrail/prompt logic — the exact gap behind the "three-readers"
+  # class of bugs. This job closes it: `deno check` type-checks the shared modules + every function
+  # entrypoint, and `deno task test` runs the 213-test suite. Verified locally before adding.
+  deno:
+    name: Deno
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check (deno check — shared modules, capabilities + function entrypoints)
+        working-directory: supabase/functions
+        run: deno check _shared/*.ts _shared/capabilities/*.ts */index.ts
+
+      - name: Deno unit tests
+        working-directory: supabase/functions
+        run: deno task test
+
+  # Playwright smoke. chromium-only + dummy Supabase env (see playwright.config.ts). Which checks
+  # main's branch rule requires is the owner's setting, not this file's; keep the job name stable.
+  e2e:
+    name: E2E (smoke)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser (chromium)
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E smoke
+        run: npm run test:e2e
+
+      # The acceptance check's build (scripts/build-acceptance.mjs) loaded from dist-acceptance/
+      # with the fake backend (e2e/acceptance/fake-backend.mjs) and nothing else: every screen
+      # renders, the fake guesses at no request, and no request reaches a real service. The same
+      # job as the smoke because it needs the same Chromium. Not a Playwright spec (TOD-145).
+      - name: Acceptance build runs with no real services
+        run: npm run test:acceptance
+
+  # Migration guard — hard, deterministic feedback on the two mistakes that wedged the prod deploy
+  # on 2026-07-09: a DUPLICATE migration version (schema_migrations PK collision) or an OUT-OF-ORDER
+  # one (sorts before main's latest → `supabase db push` hard-stops and applies nothing further).
+  # PR-only and compares against the freshly-fetched main tip, so a parallel branch that grabbed the
+  # same/earlier timestamp fails HERE instead of silently after merge. See scripts/check-migrations.mjs.
+  migration-guard:
+    name: Migration guard
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Fetch main (the base to compare against)
+        run: git fetch --no-tags --depth=1 origin main
+
+      - name: Check migration versions (no duplicates, newest-last)
+        env:
+          BASE_REF: FETCH_HEAD
+        run: node scripts/check-migrations.mjs
+
+  # GAP 1 (audit 2026-07-06) CI backstop. `.claude/settings.json` sets
+  # defaultMode=bypassPermissions, so the PreToolUse hook is the only local runtime gate.
+  # Even if that local guard is somehow disabled, a PR that changes the guard machinery
+  # (.claude/hooks/** or .claude/settings.json) must not merge unnoticed — it has to carry
+  # an explicit `hooks-change` label. This flag only becomes a real gate once branch
+  # protection requires a review (required_approving_review_count >= 1, owner-set in the
+  # GitHub UI) so a human actually sees it. PR-only (a push to main has no label context).
+  #
+  # TOD-116 added `scripts/gh_fallback.py`. It is not a hook and it gates nothing, and the
+  # tempting call was to leave it off this list on that basis. That would have been wrong:
+  # it holds the GitHub token and writes to the API, and the ONLY thing keeping it off the
+  # merge endpoint is the ENDPOINTS mapping inside the file itself. The PreToolUse
+  # never-merge guard cannot cover it — that guard matches the merge subcommand as a `gh`
+  # invocation in a Bash line (pre-tool-use.py), and `python3 scripts/gh_fallback.py …`
+  # contains no such string. So the file IS the boundary, and it belongs behind a human's
+  # acknowledgement. The test for this list is what a change can DO, not what the file is
+  # called.
+  #
+  # WHY THIS JOB RATHER THAN PORTING claude-project-kit's `scripts/check_grader_paths.py`
+  # (TOD-116 offered both): that script's floor also sweeps in `.github/workflows/**`, every
+  # `scripts/check_*.py` and `delivery.json`, and its selftest asserts EXHAUSTIVELY over the
+  # kit's `scripts/` + `templates/` layout — which todoclaw does not have (no `templates/`,
+  # and a `scripts/` full of `.mjs` guards its globs never name). Porting it faithfully would
+  # mean re-deriving its FLOOR/UNGATED sets for a different repo AND demanding a human label
+  # on every workflow and grader PR; that is a supervision-model change deserving its own
+  # ticket, not a rider on a fallback port. The one thing it buys that this job does not —
+  # the check on WHO applied the label — todoclaw already covers from the other side: the
+  # PreToolUse protected-label guard (TOD-111) refuses to let Claude apply or remove
+  # `hooks-change` at all, and the kit's own docstring concedes that identity check has no
+  # teeth in exactly todoclaw's topology (the agent drives `gh` with the human's credential).
+  #
+  # WHAT THIS JOB STILL DOES NOT COVER, said out loud so it is not mistaken for coverage:
+  # `.github/workflows/**` is not on the list, so a PR that NARROWS the regex below — or
+  # deletes this job — goes green. And because `pull_request` runs the workflow from the
+  # PR's own head, such a PR would be graded by its own weakened copy. That gap is
+  # pre-existing (it applies equally to every CI-side guard in this file) and closing it
+  # means a human label on every CI change, which is the wider decision deliberately left
+  # to its own ticket above. Until then the backstop is branch protection plus a reviewer
+  # reading the diff — not this job.
+  hooks-change-guard:
+    name: Hooks change guard
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require the 'hooks-change' label for guard-machinery changes
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          CHANGED=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
+          SENSITIVE=$(printf '%s\n' "$CHANGED" | grep -E '^\.claude/(hooks/|settings\.json$)|^scripts/gh_fallback\.py$' || true)
+          if [ -z "$SENSITIVE" ]; then
+            echo "No security-hook files changed — nothing to gate."
+            exit 0
+          fi
+          echo "This PR modifies security-critical guard machinery:"
+          printf '  %s\n' $SENSITIVE
+          for label in $LABELS; do
+            if [ "$label" = "hooks-change" ]; then
+              echo "OK: 'hooks-change' label present — change acknowledged."
+              exit 0
+            fi
+          done
+          echo "::error::This PR changes .claude/hooks/**, .claude/settings.json or scripts/gh_fallback.py. The first two are the local security guard under bypassPermissions; the third holds the GitHub token and is kept off the merge endpoint only by the endpoint set inside it. Edits must be reviewed — not silent. Add the 'hooks-change' label to acknowledge, then this check re-runs."
+          exit 1
+
+  # RLS coverage (static) — every table in the `public` schema must enable Row Level Security. RLS
+  # is the multi-tenant boundary and the public anon key ships in the client bundle, so a public
+  # table without RLS is open to anyone holding that key. Deterministic, no DB, no deps — runs on
+  # every push + PR. Scans the migrations (scripts/check-rls.mjs). Promote to a required check once
+  # it has reported on a few PRs.
+  rls-static:
+    name: RLS coverage (static)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Assert every public table enables RLS (migration scan)
+        run: node scripts/check-rls.mjs
+
+  # RLS coverage (live DB) — applies the migrations to a real Supabase stack and asserts, against
+  # the ACTUAL database, that every public table enforces RLS, that no policy is blanket-`true` for
+  # anon/authenticated, and (end-to-end) that the public anon key cannot read an RLS-protected table
+  # through PostgREST. Heavier (boots the local stack) so NOT required yet — promote once stable.
+  # See scripts/check-rls-live.mjs.
+  rls-live:
+    name: RLS coverage (live DB)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # PINNED, deliberately. `version: latest` meant the CLI — and with it the postgres image tag it
+      # pulls — moved under us with no change on our side: 17.6.1.165 changed the default ACL for
+      # functions in schema public and broke this job on every open PR at once (see migration
+      # 20260827020000). Pinned FORWARD, to the version carrying that new default, so the hardened
+      # behaviour stays under test; bumping this is a deliberate PR, not an ambient break.
+      # The skew against deploy.yml / migration-drift.yml (2.107.0) is intentional — those talk to
+      # the managed project, whose postgres image the CLI version does not decide. Do NOT "fix" the
+      # skew by downgrading this one: 2.107.0 ships 17.6.1.136, the PRE-change default ACL, and this
+      # job would go green by testing the wrong thing.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.116.0
+
+      - name: Start local Supabase (applies all migrations)
+        run: supabase start
+
+      - name: Run the live RLS check against the running stack
+        run: |
+          set -euo pipefail
+          source <(supabase status -o env)
+          SUPABASE_DB_URL="$DB_URL" \
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+            node scripts/check-rls-live.mjs
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop
+
+  # Volume-bound coverage (static) — RLS answers WHOSE rows a user touches; it says nothing about HOW
+  # MANY / HOW BIG. Every table with a direct `insert` grant to a user role must have a per-user
+  # row-cap trigger + a size CHECK on unbounded text/jsonb (or a reviewed allowlist entry), so no
+  # storage-bomb / prompt-injection surface merges unnoticed. Deterministic, no DB, no deps.
+  # See scripts/check-write-caps.mjs and CLAUDE.md "Security Model" rule (i).
+  write-caps:
+    name: Volume-bound coverage (static)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assert every user-writable table is volume-bounded (migration scan)
+        run: node scripts/check-write-caps.mjs
+
+  # DEFINER-scope coverage (static) — a SECURITY DEFINER function bypasses the RLS of the tables it
+  # writes, so RLS is not protecting them. Every DEFINER function granted to a user role must carry a
+  # reviewed scoping entry (writes fenced to auth.uid(), or a justified exception) — the review step
+  # that weather_cache_put (#310) never got. A new such grant with no entry fails here.
+  # See scripts/check-definer-grants.mjs and CLAUDE.md "Security Model" rule (ii).
+  definer-grants:
+    name: DEFINER-scope coverage (static)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assert every DEFINER function granted to users is scope-reviewed (migration scan)
+        run: node scripts/check-definer-grants.mjs
+
+  # Edge-fetch lint (static) — every outbound fetch in supabase/functions must pass an
+  # AbortSignal/timeout (or one dead endpoint hangs the dispatch cron), and a URL sourced from
+  # user-stored DB data must be a constant/env host or host-allowlisted (SSRF). Deterministic, no
+  # DB, no deps. See scripts/check-edge-fetch.mjs.
+  edge-fetch:
+    name: Edge-fetch lint (static)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assert every edge fetch is timeout-bounded + host-safe
+        run: node scripts/check-edge-fetch.mjs
+
+  # Hook battery — pre-tool-use.py is the ENTIRE local runtime gate (settings.json sets
+  # defaultMode=bypassPermissions), so a guard that silently stops matching is a hole nobody
+  # sees. The battery asserts a block/allow pair for each guard against throwaway git repos
+  # (a copy of the hook inside each, so branch/worktree guards judge the sandbox, not the CI
+  # checkout) plus a mocked `gh`, so it needs no network and no DB. python3 + git only —
+  # `npm run test:hooks` is the same entry point humans and agents use locally, since the
+  # hook's own self-edit guard blocks `python3 .claude/hooks/test_hooks.py`.
+  # It covers the Stop hook (stop-pr-check.py) too, on its own protocol — exit 0 plus a
+  # JSON decision — because a Stop hook that nags where no fix exists deadlocks a session
+  # just as surely as a PreToolUse guard that stops matching lets one through (TOD-118).
+  hook-battery:
+    name: Hook battery
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Assert every hook guard still blocks (and still allows)
+        run: npm run test:hooks

@@ -1,0 +1,777 @@
+name: Pipeline review
+
+# ══════════════════════════════════════════════════════════════════════════════
+# INERT template (activated at bootstrap by `git mv`). Automated review pass of
+# the optional agentic delivery pipeline — see docs/PIPELINE-CONTRACT.md.
+# No delivery.json ⇒ the pipeline is OFF and this exits 0 doing nothing (§2).
+#
+# ── THREE RULES, and each one is load-bearing ────────────────────────────────
+#
+# 1. ONE review per PR — but not ONE CHANCE at it.
+#    A bounce pushes commits. Reviewing on every `synchronize` would multiply
+#    review spend by the number of fix pushes — exactly the loop the bounce
+#    budget exists to bound. Re-review after a fix is the BOUNCE workflow's
+#    job, once, deliberately.
+#    So `synchronize` IS listened for, and is thrown away in the first cheap
+#    job unless no review has been produced for this PR yet. That second half
+#    is not a nicety. GitHub creates NO `pull_request` runs at all for a PR it
+#    cannot merge, so a PR that is CONFLICTING the moment it opens spends its
+#    single `opened` event on a run that never exists — and resolving the
+#    conflict fires `synchronize`. Listening for `opened` alone therefore left
+#    such a PR unreviewable forever, with no error, no skipped job and nothing
+#    in the checks list. Observed here: #406 opened DIRTY at 20:09 and produced
+#    zero `pull_request` runs; the push that merged `main` in at 20:14 produced
+#    one. `Pipeline review` never ran.
+#    Need a fresh read on a PR that HAS been reviewed? Use the workflow_dispatch
+#    input below — deliberate, costs a review, and deliberately skips the gate.
+#
+# 2. COMMENT-ONLY — it must never approve, and must NEVER be a required check.
+#    Approval is prevented structurally, not by asking nicely:
+#      • the reviewing job's token has `pull-requests: read`, not write;
+#      • the model runs under a CLOSED `--allowedTools` allowlist with no Bash
+#        and no GitHub MCP tools, so no approval path exists inside the session;
+#      • the comment is posted by a SEPARATE deterministic job that runs
+#        github-script, not a model.
+#    And it exits 0 whatever it finds — a review that can block the merge queue
+#    is a review that will be disabled the first busy week.
+#
+# 3. Compared against the DISPATCH-TIME SNAPSHOT, not the live ticket.
+#    Scope is judged against `pin.ticket` as it was when the session started.
+#    Reading the live ticket instead would let scope drift after the fact —
+#    someone edits the ticket, and a change that was out of scope becomes in
+#    scope retroactively. The pin is written by the dispatcher, outside the
+#    agent's worktree, before the session runs (contract §3).
+#
+# ── Setup ─────────────────────────────────────────────────────────────────────
+#   Secret ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) per delivery.json
+#   auth.review. Until it exists this runs green and skips.
+#   Secret LINEAR_API_KEY, optional — without it the review still comments on the
+#   PR, it just cannot report its §4 telemetry to the ticket.
+#   Fork PRs get no secrets, so they skip too — by design.
+# ══════════════════════════════════════════════════════════════════════════════
+
+on:
+  # `synchronize` is NOT a re-review trigger. It is here only so a PR that
+  # opened CONFLICTING — for which GitHub creates no run at all — still gets its
+  # one review once the conflict is resolved. The `chance` step in `snapshot`
+  # drops it before anything costs money whenever the review is not still owed.
+  # See rule 1.
+  pull_request:
+    types: [opened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Re-review this PR number (manual, deliberate, costs a review).'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One review per PR, and deliberately NOT cancel-in-progress. A push landing
+  # mid-review would otherwise cancel a half-spent review and start a fresh one,
+  # so a burst of pushes would multiply spend by exactly the factor rule 1
+  # forbids. Queued instead, the later run waits, then finds the finished
+  # review's findings artifact and exits in the cheap job. The queue cannot
+  # grow: GitHub keeps at most one pending run per group and cancels the rest.
+  group: pipeline-review-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  # ════════════════════════════════════════════════════════════════════════════
+  # 1. SNAPSHOT — resolve the dispatch-time pin, or decline to review.
+  # ════════════════════════════════════════════════════════════════════════════
+  snapshot:
+    name: Resolve the dispatch-time snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      go: ${{ steps.pin.outputs.go }}
+      ticket_id: ${{ steps.pin.outputs.ticket_id }}
+      dispatch_id: ${{ steps.pin.outputs.dispatch_id }}
+      pr_number: ${{ steps.pr.outputs.number }}
+      head_ref: ${{ steps.pr.outputs.head_ref }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      auth_mode: ${{ steps.pin.outputs.auth_mode }}
+      threshold: ${{ steps.pin.outputs.threshold }}
+      post_telemetry: ${{ steps.tele.outputs.post }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Is the pipeline configured?
+        id: pre
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -f delivery.json ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -z "${KEY:-}" ] && [ -z "${OAUTH:-}" ]; then
+            echo "::notice::No Claude credential configured — pipeline review skipped."
+            echo "configured=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      # ── Is this PR's one review still owed? ──────────────────────────────
+      # The entire cost argument for rule 1 lives in this step, and the step is
+      # HERE — in the cheap snapshot job, before any artifact download and long
+      # before the model job — precisely so an already-reviewed PR costs one
+      # short ubuntu job per push and nothing else.
+      #
+      # `opened` and `workflow_dispatch` never consult it: `opened` cannot have
+      # a prior review by construction, and a dispatch is a human deliberately
+      # buying a second read.
+      #
+      # TWO CALLS ARE MADE HERE ON PURPOSE, stated rather than left implicit.
+      #
+      # 1. IDENTITY is the review job's own findings artifact,
+      #    `pipeline-review-findings-<PR>` — PR-scoped, one exact-match API
+      #    call, and the same idiom the pin lookup below already uses. NOT a
+      #    workflow run's `pull_requests` field, which is empty far more often
+      #    than its name suggests and is empty in this repository today (run
+      #    32894185938 is a same-repo `pull_request` run reporting
+      #    `"pull_requests": []`). Head branch would have worked — `?branch=`
+      #    matched that same run exactly — but it answers "did a RUN happen",
+      #    not "did a REVIEW happen", so it would need a second call per
+      #    candidate run plus a job-name string to tell those two apart.
+      #
+      # 2. A SKIPPED RUN DOES NOT COUNT. A run that exited green because no
+      #    credential was configured, or because the dispatcher's pin was not
+      #    written yet, consumed a chance and produced nothing — and silently
+      #    re-arming the exact trap this gate exists to close is far worse than
+      #    the one cheap job a push costs. What is rationed is model SPEND, and
+      #    a skipped run spends nothing. The artifact gives that distinction for
+      #    free: its upload step is `if: always()` inside the review job, so it
+      #    exists whenever the reviewer got its turn — including when the model
+      #    itself errored, which DID spend — and does not exist when the review
+      #    job never ran at all. The one seam is its 30-day retention: a PR
+      #    pushed more than a month after its review can earn a second one.
+      - name: Is this PR's one review still owed?
+        id: chance
+        if: steps.pre.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          if [ "${ACTION:-}" != "synchronize" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          n=$(gh api "repos/$REPO/actions/artifacts?name=pipeline-review-findings-$PR&per_page=100" \
+                --jq '[.artifacts[] | select(.expired == false)] | length') || n=""
+          # `gh api` prints the API's error BODY to stdout on a failure, so an
+          # unguarded `-gt` would compare a JSON blob against 0. Anything that is
+          # not a plain count means we do not know, and not knowing FAILS OPEN,
+          # loudly: a PR nobody can review is the failure this gate exists to
+          # end, and being wrong here costs exactly one bounded review.
+          case "${n:-}" in
+            '' | *[!0-9]*)
+              echo "::warning::Could not read the review artifacts for #$PR, so whether it has been reviewed is unknown. Proceeding — an unreviewable PR is worse than one extra review."
+              echo "proceed=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          if [ "$n" -gt 0 ]; then
+            echo "::notice::#$PR has already been reviewed. Not re-reviewing on push (rule 1) — workflow_dispatch is the deliberate re-read."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "::notice::#$PR has no review yet, so this push is its one review. A PR that opens CONFLICTING never gets an 'opened' run."
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+      # A review that cannot reach the ticket still runs and still comments on
+      # the PR — it just has nowhere to put its §4 block. Said out loud here
+      # rather than discovered as a red job three jobs later.
+      - name: Does this review have a channel to the ticket?
+        id: tele
+        if: steps.chance.outputs.proceed == 'true'
+        env:
+          LINEAR: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${LINEAR:-}" ]; then
+            echo "::notice::No LINEAR_API_KEY — the review will comment on the PR, but its telemetry has no route to the ticket (contract §4)."
+            echo "post=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "post=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve the PR
+        id: pr
+        if: steps.chance.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          {
+            echo "number=$PR"
+            echo "head_ref=$(jq -r .head.ref  "$RUNNER_TEMP/pr.json")"
+            echo "head_sha=$(jq -r .head.sha  "$RUNNER_TEMP/pr.json")"
+            echo "base_ref=$(jq -r .base.ref  "$RUNNER_TEMP/pr.json")"
+          } >> "$GITHUB_OUTPUT"
+
+      # The resolution chain, and why each link holds:
+      #   branch name  → candidate ticket id   (agent-choosable — a HINT only)
+      #   ticket id    → dispatcher-written pin artifact
+      #   pin.branch   → must equal the PR head ref
+      # The last step is what makes the hint safe: a session that renamed its
+      # branch to claim another ticket's pin fails the equality check. No pin, or
+      # a mismatched one, means we decline to review rather than review against
+      # a snapshot we cannot trust.
+      - name: Find the dispatcher's pin for this branch
+        id: pin
+        if: steps.chance.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
+        run: |
+          set -euo pipefail
+          team=$(jq -r '.linear.teamKey' delivery.json)
+          threshold=$(jq -r '.budgets.reviewSeverityThreshold' delivery.json)
+          auth=$(jq -r '.auth.review' delivery.json)
+          echo "threshold=$threshold" >> "$GITHUB_OUTPUT"
+          echo "auth_mode=$auth"      >> "$GITHUB_OUTPUT"
+
+          # feat/eng-123-slug -> ENG-123 (contract §branch lowercases the id).
+          num=$(printf '%s' "$HEAD_REF" | sed -nE "s#^[a-z]+/$(printf '%s' "$team" | tr 'A-Z' 'a-z')-([0-9]+)-.*#\1#p")
+          if [ -z "$num" ]; then
+            echo "::notice::Branch '$HEAD_REF' is not a pipeline ticket branch — this PR was not dispatched. Leaving it to human review."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ticket="$team-$num"
+
+          id=$(gh api "repos/$REPO/actions/artifacts?name=pipeline-pin-$ticket&per_page=20" \
+                 --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .id' 2>/dev/null || echo "")
+          if [ -z "$id" ] || [ "$id" = "null" ]; then
+            echo "::warning::No dispatch snapshot found for $ticket. Declining to review: without the pin there is no scope fence to compare against."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/pin.zip"
+          unzip -o -q "$RUNNER_TEMP/pin.zip" -d "$RUNNER_TEMP/pin"
+
+          pin="$RUNNER_TEMP/pin/pin-$ticket.json"
+          test -f "$pin" || { echo "::warning::Pin artifact for $ticket did not contain pin-$ticket.json. Declining."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          pin_branch=$(jq -r '.branch' "$pin")
+          if [ "$pin_branch" != "$HEAD_REF" ]; then
+            echo "::error::Pin/branch mismatch: the dispatcher pinned $ticket to '$pin_branch' but this PR is on '$HEAD_REF'. Declining to review — a snapshot that does not match the branch is not a snapshot of this work."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          echo "ticket_id=$ticket" >> "$GITHUB_OUTPUT"
+          echo "dispatch_id=$(jq -r '.dispatch_id' "$pin")" >> "$GITHUB_OUTPUT"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "Reviewing $ticket against the snapshot taken at $(jq -r '.ticket.snapshot_at' "$pin")."
+
+      - name: Stage the review context
+        if: steps.pin.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-review-context-${{ github.run_id }}
+          path: ${{ runner.temp }}/pin
+          retention-days: 7
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # 2. REVIEW — fresh context, closed toolset, no write permission anywhere.
+  # ════════════════════════════════════════════════════════════════════════════
+  review:
+    name: Review the diff against the snapshot
+    needs: snapshot
+    if: needs.snapshot.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # The §4 runs row wants the wall-clock span of the run itself, so both ends
+    # are stamped by the job rather than by the model — a reviewer reporting its
+    # own duration is one more agent-authored number for no gain.
+    outputs:
+      started_at: ${{ steps.prep.outputs.started_at }}
+      ended_at: ${{ steps.norm.outputs.ended_at }}
+    # READ ONLY. This is the structural half of "never approves" — the token in
+    # this job cannot submit a review even if something asked it to.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The BRANCH, not the head SHA. A SHA checkout leaves a detached HEAD, and
+      # the kit's branch-naming guard blocks every Edit/Write when the branch
+      # name is not `<type>/<slug>` — "HEAD" is not — so the reviewer could not
+      # write its own findings file. The branch is `feat/<team>-<n>-…`, which
+      # the guard accepts.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.snapshot.outputs.head_ref }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pipeline-review-context-${{ github.run_id }}
+          path: ${{ runner.temp }}/pin
+
+      # Everything the reviewer needs is prepared as FILES up front, so the
+      # session needs no Bash and no network: the diff, the snapshot, the rubric
+      # inputs. A reviewer that cannot run commands cannot approve, push, or
+      # reach the tracker — the allowlist below is then a closed set, not a
+      # denylist with holes.
+      - name: Prepare the review inputs
+        id: prep
+        env:
+          TICKET: ${{ needs.snapshot.outputs.ticket_id }}
+          PR: ${{ needs.snapshot.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/review"
+          base=$(jq -r '.base_branch' "$RUNNER_TEMP/pin/pin-$TICKET.json")
+          git fetch --quiet origin "$base"
+          git diff "origin/$base...HEAD" > REVIEW-DIFF.patch
+          git diff --stat "origin/$base...HEAD" > REVIEW-STAT.txt
+          cp "$RUNNER_TEMP/pin/pin-$TICKET.json" REVIEW-SNAPSHOT.json
+
+          # Delivery config the rubric needs, extracted so the reviewer reads one
+          # small file instead of the whole config.
+          jq '{securityNotes: .stack.securityNotes, graderPaths: .stack.graderPaths,
+               riskPaths: .autonomy.riskPaths, threshold: .budgets.reviewSeverityThreshold}' \
+            <(git show "origin/$base:delivery.json") > REVIEW-RUBRIC.json
+
+          # §14's schema and the vendored validator that enforces it, staged from
+          # the DEFAULT BRANCH for the same reason the rubric above is: this job
+          # checked out the PR's own head, and a change that can loosen the schema
+          # its own review is held to has not been reviewed. Staged outside the
+          # worktree so the reviewer session cannot reach them either.
+          #
+          # Staged best-effort, and NOT with `set -e` semantics: a default branch
+          # that predates §14 has no schema to stage, and that must degrade to
+          # "this review is unusable" — which the normalize step already reports
+          # as *treat this PR as unreviewed* — rather than to a red job that
+          # explains nothing. Missing gate, no verdict; never missing gate, clean
+          # verdict.
+          mkdir -p "$RUNNER_TEMP/gate/scripts" "$RUNNER_TEMP/gate/schemas"
+          stage() { git show "origin/$base:$1" > "$2" 2>/dev/null || { rm -f "$2"; return 1; }; }
+          stage scripts/jsonschema_mini.py "$RUNNER_TEMP/gate/scripts/jsonschema_mini.py" &&
+          stage scripts/check_schemas.py   "$RUNNER_TEMP/gate/scripts/check_schemas.py" &&
+          stage schemas/review-findings.schema.json \
+                "$RUNNER_TEMP/gate/schemas/review-findings.schema.json" ||
+            echo "::warning::could not stage the §14 findings gate from origin/$base — the review will be reported UNUSABLE rather than judged unchecked."
+
+          for f in REVIEW-DIFF.patch REVIEW-STAT.txt REVIEW-SNAPSHOT.json REVIEW-RUBRIC.json REVIEW-FINDINGS.json; do
+            grep -qxF "$f" .git/info/exclude 2>/dev/null || echo "$f" >> .git/info/exclude
+          done
+          echo "Diff is $(wc -l < REVIEW-DIFF.patch) lines."
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Review
+        id: agent
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ needs.snapshot.outputs.auth_mode == 'api-key' && secrets.ANTHROPIC_API_KEY || '' }}
+          claude_code_oauth_token: ${{ needs.snapshot.outputs.auth_mode == 'subscription' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Run `/code-review` over this pull request.
+
+            You are a reviewer with FRESH CONTEXT — you did not write this change and
+            you have no memory of the session that did. Judge only what is in front of
+            you. Read these four files first:
+
+              REVIEW-DIFF.patch     the complete change (base...head)
+              REVIEW-STAT.txt       the shape of it
+              REVIEW-SNAPSHOT.json  the ticket AS IT WAS AT DISPATCH — the pin. Its
+                                    `ticket.acceptance_criteria` is the definition of
+                                    done and `ticket.out_of_scope` is the scope fence.
+                                    Use THIS, never a live ticket: the snapshot is
+                                    what the author was actually asked to do.
+              REVIEW-RUBRIC.json    securityNotes, graderPaths, riskPaths, threshold
+
+            Cover exactly four dimensions and nothing else:
+
+              correctness  Does it do what the acceptance criteria say? Logic errors,
+                           unhandled edge cases, error paths that swallow failures,
+                           races, off-by-ones. Prefer a concrete failing input over a
+                           general worry.
+              security     Judge against every note in `securityNotes`. Always inspect
+                           any file matching `graderPaths`. A change touching
+                           `riskPaths` is `high` at minimum — those paths are the
+                           supervision machinery, and weakening supervision is not a
+                           routine edit.
+              tests        WEAKENED OR DELETED ASSERTIONS ARE THE HEADLINE FINDING.
+                           Scan the diff for removed `expect`/`assert` lines, tests
+                           renamed to skip/xfail/todo, matchers loosened (exact value
+                           to "truthy", specific error to any error), timeouts raised
+                           to hide a flake, snapshots re-recorded rather than
+                           explained. A change that makes a failing test pass by
+                           editing the test is `critical` unless the diff explains why
+                           the old assertion was wrong. New code with no new test is
+                           at most `medium`; a deleted assertion is not.
+              scope        Compare against `out_of_scope` and the acceptance criteria.
+                           Anything the ticket did not ask for — a drive-by refactor, a
+                           dependency bump, a reformat — is a `scope` finding even when
+                           the code is good. Scope drift is how a small ticket becomes
+                           an unreviewable diff.
+
+            Severity is one of: low, medium, high, critical. Be honest and be sparing:
+            a review that flags everything gets ignored, and everything at or above the
+            rubric's `threshold` starts a paid fix session. If the change is clean, say
+            so with an empty findings list.
+
+            WRITE YOUR RESULT to REVIEW-FINDINGS.json in the repository root, and write
+            nothing else anywhere:
+
+            {"schema":"pipeline-review/1",
+             "summary":"two or three sentences a human can read in ten seconds",
+             "findings":[
+               {"severity":"high","category":"security","file":"src/x.ts","line":42,
+                "summary":"one line","detail":"why it is wrong and what would fix it"}
+             ],
+             "blocked":null}
+
+            `category` is one of correctness, security, tests, scope. Omit `line` if it
+            does not apply. `detail` is read by the humans on this PR and by the fix
+            session that may follow; the five other fields are the ones contract §4
+            stores as a `review_findings` row, so put the claim in `summary` and the
+            reasoning in `detail`.
+
+            THE SHAPE IS CHECKED, AND MALFORMED IS UNUSABLE — NEVER SMALLER. This file
+            is validated whole against `schemas/review-findings.schema.json` (§14). One
+            finding with a severity outside `low|medium|high|critical`, a missing
+            `detail`, or a field the schema does not define, and the ENTIRE review is
+            reported as unusable — the PR is treated as unreviewed, and everything you
+            did find is lost with it. Lower case, exact field names, nothing extra.
+
+            IF YOU CANNOT JUDGE THIS CHANGE AT ALL — the diff file is missing, empty or
+            truncated, or the criteria never arrived — set `blocked` to one line saying
+            what was missing and return an EMPTY findings list with the schema intact.
+            Never invent either. `blocked` is the ONLY thing that makes your inability
+            machine-readable: an empty findings list on its own is published as a CLEAN
+            REVIEW of a change you never saw. Leave `blocked` null on every review you
+            could do — including one where the diff was large but complete.
+
+            Do not post a comment, do not approve, do not push,
+            do not modify any source file — you have no tools to do any of it, and the file
+            above is the entire deliverable.
+
+            One quirk of running inside this repo: the project's Stop hook may nag you
+            once about failing CI on this branch. You are a reviewer — you cannot and
+            must not fix CI here. Note it in your summary if it is relevant and finish.
+          claude_args: >-
+            --setting-sources user,project
+            --max-turns 30
+            --model ${{ vars.PIPELINE_REVIEW_MODEL || 'claude-sonnet-5' }}
+            --allowedTools Read,Grep,Glob,Write
+
+      # Fail-closed on shape, fail-open on outcome: a reviewer that produced
+      # nothing usable must not silently read as "no findings" — but it also must
+      # not wedge the PR, so the publish job says so in plain words instead.
+      - name: Normalize the findings
+        id: norm
+        if: always()
+        env:
+          EXEC_FILE: ${{ steps.agent.outputs.execution_file }}
+          TICKET: ${{ needs.snapshot.outputs.ticket_id }}
+          DISPATCH_ID: ${{ needs.snapshot.outputs.dispatch_id }}
+          PR: ${{ needs.snapshot.outputs.pr_number }}
+          THRESHOLD: ${{ needs.snapshot.outputs.threshold }}
+          AGENT_RESULT: ${{ steps.agent.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/findings"
+          python3 - <<'PY'
+          import json, os, re, sys
+          RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+          # KIT-137: the spellings of "not blocked" that pipeline_review_local.blocked_reason
+          # also reads as not blocked. emit_document's battery runs both over the same inputs.
+          NOT_BLOCKED = {"", "no", "none", "null", "false", "nil", "n/a", "na", "n a",
+                         "not blocked", "nothing", "not applicable", "no blockers",
+                         "no blocker", "none applicable", "nothing to report",
+                         "nothing blocking", "no issues", "no problems", "not needed",
+                         "empty", "false alarm", "unblocked"}
+          NOT_BLOCKED_TAIL = re.compile(r"^(?P<head>[a-z/ ]{1,16}?)\s*[-—:;,(]")
+
+          def reads_as_not_blocked(text):
+              # The head of the value, up to the first punctuation: "none — the diff was
+              # complete" is "none". One direction only, as in the local publisher.
+              core = str(text or "").strip().lower().strip(".!?*`\"' ")
+              if core in NOT_BLOCKED:
+                  return True
+              m = NOT_BLOCKED_TAIL.match(core)
+              return bool(m) and m.group("head").strip() in NOT_BLOCKED
+          # Contract §14, held to schemas/review-findings.schema.json — staged in
+          # the prep step from the DEFAULT BRANCH, never read out of the head this
+          # job checked out. An unreachable gate is itself a shape failure: a
+          # review must not be judged usable by a step that could not check it.
+          sys.path.insert(0, os.path.join(os.environ["RUNNER_TEMP"], "gate", "scripts"))
+          try:
+              from check_schemas import document_problems
+          except Exception as exc:
+              # Broad on purpose: however the import failed, the answer is the
+              # same one and it is reported through `usable`, not raised here.
+              document_problems, gate_error = None, exc
+          out = {"schema": "pipeline-review/1",
+                 "ticket_id": os.environ["TICKET"],
+                 "dispatch_id": os.environ["DISPATCH_ID"],
+                 "pr": int(os.environ["PR"]),
+                 "threshold": os.environ["THRESHOLD"],
+                 "reviewer_outcome": os.environ["AGENT_RESULT"],
+                 "summary": "", "findings": [], "max_severity": None,
+                 "meets_threshold": False, "usable": False}
+          try:
+              if document_problems is None:
+                  raise ValueError("the §14 gate could not be staged from the default "
+                                   "branch (%s)" % gate_error)
+              doc = json.load(open("REVIEW-FINDINGS.json"))
+              # THE WHOLE DOCUMENT, or none of it. This step used to keep the
+              # findings whose severity it recognized and drop the rest, so a
+              # reviewer that wrote "Critical" produced a run that had found
+              # something and reported that it had not — a review reading clean
+              # because its worst finding was unparseable is the one failure mode
+              # a review must never have. Malformed is UNUSABLE, never smaller.
+              problems = document_problems(doc, "review-findings")
+              if problems:
+                  raise ValueError("; ".join(problems[:5]))
+              # A CONFORMING DOCUMENT CAN STILL BE A NON-REVIEW (KIT-137). A reviewer that
+              # could not see the change says so in `blocked`, and an empty findings list
+              # beside it means "could not review", never "clean". The schema accepts the
+              # field, so this lane must read it or it would publish that as clean.
+              blocked = doc.get("blocked")
+              said = " ".join(str(blocked).split()) if blocked not in (None, False, True) else ""
+              if blocked is True or (blocked not in (None, False)
+                                     and not reads_as_not_blocked(said)):
+                  # The count of findings that will NOT be acted on is said out loud, here
+                  # as in the local lane: a blocked review that found things still found
+                  # them, and silence about that reads as "there was nothing" (§13).
+                  also = len(doc.get("findings") or [])
+                  raise ValueError("the reviewer reported it could not review this change: %s%s"
+                                   % (said[:300] or "no reason given",
+                                      "" if not also else
+                                      " (it also listed %d finding(s), which are not acted on)" % also))
+              findings = doc["findings"]
+              out["summary"] = doc["summary"][:2000]
+              out["findings"] = findings[:50]
+              if len(findings) > 50:
+                  # A cap nobody logged reads as "that was all".
+                  print("::warning::the reviewer returned %d findings; the artifact "
+                        "carries the first 50. The severity below is computed over "
+                        "ALL of them." % len(findings))
+              out["usable"] = True
+              if findings:
+                  top = max(findings, key=lambda f: RANK[f["severity"]])
+                  out["max_severity"] = top["severity"]
+                  out["meets_threshold"] = RANK[top["severity"]] >= RANK[os.environ["THRESHOLD"]]
+          except Exception as e:
+              out["summary"] = ("The reviewer did not produce a usable REVIEW-FINDINGS.json (%s). "
+                                "Treat this PR as UNREVIEWED — not as clean." % e)
+          json.dump(out, open(os.path.join(os.environ["RUNNER_TEMP"], "findings", "findings.json"), "w"), indent=2)
+          print(json.dumps({k: v for k, v in out.items() if k != "findings"}, indent=2))
+          PY
+          echo "ended_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          # What the run actually cost, from the action's own execution log, so
+          # the §4 runs row carries a real number instead of a self-report or a
+          # zero. Absent or unreadable is fine — the emitter reports zeros and
+          # says so; a review that cannot price itself must not fail the job.
+          if [ -n "${EXEC_FILE:-}" ] && [ -f "$EXEC_FILE" ]; then
+            cp "$EXEC_FILE" "$RUNNER_TEMP/findings/execution.json"
+          fi
+
+      # The bounce workflow reads this artifact to decide whether to spend a fix
+      # session. It is written by this job, not by the model: the model's only
+      # output was a file, and everything gating money is computed from it here.
+      - name: Publish the findings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-review-findings-${{ needs.snapshot.outputs.pr_number }}
+          path: ${{ runner.temp }}/findings
+          retention-days: 30
+          if-no-files-found: error
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # 3. PUBLISH — the only job that can write, and it runs no model.
+  # ════════════════════════════════════════════════════════════════════════════
+  publish:
+    name: Post the review comment
+    needs: [snapshot, review]
+    if: always() && needs.snapshot.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pipeline-review-findings-${{ needs.snapshot.outputs.pr_number }}
+          path: ${{ runner.temp }}/findings
+
+      - uses: actions/github-script@v7
+        env:
+          FINDINGS: ${{ runner.temp }}/findings/findings.json
+          PR: ${{ needs.snapshot.outputs.pr_number }}
+        with:
+          script: |
+            const fs = require('fs')
+            const d = JSON.parse(fs.readFileSync(process.env.FINDINGS, 'utf8'))
+            const icon = { low: '🔵', medium: '🟡', high: '🟠', critical: '🔴' }
+            const lines = [
+              `## 🤖 Pipeline review — ${d.ticket_id}`,
+              '',
+              d.summary || '_No summary._',
+              '',
+            ]
+            if (!d.usable) {
+              lines.push('> **This PR was not successfully reviewed.** Read it as unreviewed, not as clean.')
+            } else if (d.findings.length === 0) {
+              lines.push('No findings against correctness, security, test assertions, or scope.')
+            } else {
+              lines.push(`**${d.findings.length} finding(s)** · highest \`${d.max_severity}\` · threshold \`${d.threshold}\`` +
+                         (d.meets_threshold ? ' → **a fix pass will be started.**' : ' → below threshold, comments only.'))
+              lines.push('')
+              for (const f of d.findings) {
+                const where = f.file ? ` \`${f.file}${f.line ? ':' + f.line : ''}\`` : ''
+                lines.push(`- ${icon[f.severity] || '•'} **${f.severity}** · _${f.category || 'general'}_${where} — ${f.summary}`)
+                if (f.detail) lines.push(`  <details><summary>why</summary>\n\n  ${String(f.detail).replace(/\n/g, '\n  ')}\n\n  </details>`)
+              }
+            }
+            lines.push('', '---',
+              '_Comment-only, and deliberately not a required check. Reviewed against the ticket ' +
+              'as it was at dispatch, not as it reads now._')
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: Number(process.env.PR), body: lines.join('\n'),
+            })
+            // Exit 0 whatever was found. Findings start a bounce; they never
+            // gate the merge from here.
+            core.info(`Posted ${d.findings.length} finding(s) to #${process.env.PR}`)
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # 4. TELEMETRY — what the review cost, that it ran, and what it found (§4).
+  #
+  # The PR comment is for the human reading THIS pull request. This job is for
+  # the question no artifact can answer: which category of finding keeps coming
+  # back, over months. The findings artifact expires with the Actions retention
+  # window; "we keep shipping the same class of bug" is a question about many
+  # runs over a quarter, so the rows have to outlive the run that produced them
+  # (§4's own rationale for putting findings in telemetry at all).
+  #
+  # The batch is authored HERE, by CI, out of a file the model wrote — and it
+  # still goes through the same validator a session's batch does. A narrower
+  # channel that skips the check is a channel nobody re-checks.
+  # ════════════════════════════════════════════════════════════════════════════
+  telemetry:
+    name: Build the review's telemetry block
+    needs: [snapshot, review]
+    if: always() && needs.snapshot.outputs.go == 'true' && needs.snapshot.outputs.post_telemetry == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.build.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      # continue-on-error: a review job that died before publishing leaves no
+      # artifact. That is a warning, not a failed pipeline — the PR comment job
+      # already says the PR is unreviewed.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: pipeline-review-findings-${{ needs.snapshot.outputs.pr_number }}
+          path: ${{ runner.temp }}/findings
+
+      - name: Build the batch
+        id: build
+        env:
+          MODEL: ${{ vars.PIPELINE_REVIEW_MODEL || 'claude-sonnet-5' }}
+          AUTH_MODE: ${{ needs.snapshot.outputs.auth_mode }}
+          DISPATCH_ID: ${{ needs.snapshot.outputs.dispatch_id }}
+          STARTED_AT: ${{ needs.review.outputs.started_at }}
+          ENDED_AT: ${{ needs.review.outputs.ended_at }}
+          REVIEWER_RESULT: ${{ needs.review.result }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/safe-outputs"
+          if [ ! -f "$RUNNER_TEMP/findings/findings.json" ]; then
+            echo "::warning::No findings artifact — this review has nothing to report to the ticket."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A review job that died mid-step leaves an empty stamp behind. Now is
+          # still a truthful upper bound for when it ended, and §4 needs a real
+          # ISO-8601 timestamp far more than it needs a precise one.
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          usage=""
+          if [ -f "$RUNNER_TEMP/findings/execution.json" ]; then
+            usage="--usage $RUNNER_TEMP/findings/execution.json"
+          fi
+          # shellcheck disable=SC2086
+          python3 scripts/telemetry_block.py \
+            --from-review "$RUNNER_TEMP/findings/findings.json" \
+            --out "$RUNNER_TEMP/safe-outputs/requests.json" \
+            --team-key "$(jq -r '.linear.teamKey' delivery.json)" \
+            --model "$MODEL" \
+            --model-note "the configured model (the PIPELINE_REVIEW_MODEL repository variable, or this workflow's default), not read from the run" \
+            --auth-mode "${AUTH_MODE:-api-key}" \
+            --run-id "r_review_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}" \
+            --dispatch-id "$DISPATCH_ID" \
+            --started-at "${STARTED_AT:-$now}" \
+            --ended-at "${ENDED_AT:-$now}" \
+            --reviewer-outcome "$REVIEWER_RESULT" $usage
+          # Hold this batch to the gate a session's batch is held to. It was
+          # authored by CI, so a block that fails here is a bug in this repo —
+          # and finding it now beats a `rejected` verdict in the next job.
+          python3 scripts/telemetry_block.py --gate "$RUNNER_TEMP/safe-outputs/requests.json"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.ready == 'true'
+        with:
+          name: pipeline-review-telemetry-${{ needs.snapshot.outputs.pr_number }}
+          path: ${{ runner.temp }}/safe-outputs
+          retention-days: 14
+          if-no-files-found: error
+
+  # The credential lives in exactly one job in this repo, and this is how every
+  # other workflow reaches it. `allowed_to_states: ''` is deliberate: a review
+  # pass reports, and may not move the ticket it is reviewing.
+  report:
+    name: Post the review's telemetry to the ticket
+    needs: [snapshot, telemetry]
+    if: always() && needs.telemetry.outputs.ready == 'true'
+    # A CALLED WORKFLOW'S TOKEN IS CAPPED BY THIS JOB'S. GitHub downgrades, it
+    # never elevates ("the GITHUB_TOKEN permissions passed from the caller
+    # workflow can be only downgraded (not elevated) by the called workflow").
+    # Without this block the job inherits the workflow-level `contents: read`
+    # above — which means `actions: none` — while pipeline-safe-outputs.yml
+    # declares `actions: read`. GitHub then cannot build the run graph and the
+    # ENTIRE RUN dies as `startup_failure`: no jobs, no annotations, no check
+    # run, and nothing in the PR's checks list saying anything is wrong. The
+    # workflow simply appears never to have run — the loudest failure in this
+    # file with the quietest symptom. So this set must stay a SUPERSET of the
+    # callee's declared block; scripts/check_workflow_calls.py holds the two in
+    # step, because nothing else ever will.
+    permissions:
+      contents: read   # callee checks out the default branch for delivery.json
+      actions: read    # callee's download-artifact@v4 reads the requests artifact
+    uses: ./.github/workflows/pipeline-safe-outputs.yml
+    with:
+      artifact_name: pipeline-review-telemetry-${{ needs.snapshot.outputs.pr_number }}
+      pinned_ticket_id: ${{ needs.snapshot.outputs.ticket_id }}
+      pinned_dispatch_id: ${{ needs.snapshot.outputs.dispatch_id }}
+      stage: review
+      allowed_to_states: ''
+      require_telemetry: true
+    secrets:
+      linear_api_key: ${{ secrets.LINEAR_API_KEY }}

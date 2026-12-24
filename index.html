@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the app extend under the iOS notch/home-indicator so env(safe-area-inset-*)
+         resolves (0 otherwise): full-screen surfaces avoid letterbox bars and the bottom nav pads clear
+         of the home indicator. interactive-widget=resizes-visual keeps the on-screen keyboard an
+         OVERLAY on Android (iOS already overlays; the key is ignored there): the LAYOUT viewport —
+         and with it the 100dvh mobile shell (src/index.css) — never shrinks for the keyboard, so the
+         bottom nav stays anchored to the true screen bottom instead of riding up on top of the keys
+         (which the previous resizes-content did on Android phones). Keyboard-aware surfaces (chat
+         composer, sheets) re-fit to the visible area via src/hooks/use-keyboard-viewport.ts — the
+         same visualViewport code path on both platforms. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-visual"
+    />
+    <!-- iOS add-to-home-screen: black-translucent makes the standalone status bar transparent so
+         the warm-paper atmosphere bleeds up through the camera island. Standalone mode itself
+         comes from the PWA manifest (vite.config.ts) — apple-mobile-web-app-capable is not needed
+         — but the status bar STYLE has no manifest equivalent, so this legacy meta stays. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Theme (TOD-137): the browser-chrome color tracks src/index.css `--c-bg`; theme-boot.js sets
+         it, the `dark` class and color-scheme from the device-local preference BEFORE first paint.
+         A classic blocking script (no async/defer/module) and a same-origin file, not inline, because
+         the CSP is script-src 'self' (vercel.json). Lockstep with src/lib/theme.ts, pinned by
+         src/lib/theme-boot.test.ts. -->
+    <meta name="theme-color" content="#f4efe6" />
+    <script src="/theme-boot.js"></script>
+    <title>TodoClaw</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

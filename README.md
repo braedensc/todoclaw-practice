@@ -96,3 +96,5 @@ Branch naming, PR conventions, and CI expectations are documented in
 
 TodoClaw is licensed under the **GNU AGPL-3.0**. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 [`CLA.md`](CLA.md) for licensing and contribution terms.
+
+First practice change.

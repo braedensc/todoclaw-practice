@@ -200,6 +200,14 @@ describe('DoneView grouped by day', () => {
     expect(screen.getByText('at 11:50 PM')).toBeInTheDocument()
   })
 
+  it('moves Today to Yesterday when the list stays open past midnight', () => {
+    show([done('a', '2026-06-23T15:30:00.000Z')])
+    expect(headings()).toEqual(['Today'])
+    vi.setSystemTime(new Date('2026-06-24T04:00:30.000Z')) // just past midnight in New York
+    fireEvent.focus(window)
+    expect(headings()).toEqual(['Yesterday'])
+  })
+
   it('styles a day heading like the small headings among the daily habits', () => {
     show([done('a', '2026-06-23T15:30:00.000Z')])
     expect(screen.getByRole('heading', { level: 2, name: 'Done' })).toBeInTheDocument()

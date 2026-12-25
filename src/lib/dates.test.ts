@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { dueInstant, formatDueTime, localDateInTZ } from './dates'
+import { describe, expect, it, vi } from 'vitest'
+import { dueInstant, formatDayHeading, formatDueTime, formatTimeInTZ, localDateInTZ } from './dates'
 
 describe('localDateInTZ', () => {
   it('returns the calendar date for the instant in the given timezone', () => {
@@ -83,5 +83,37 @@ describe('formatDueTime', () => {
   it('returns empty string for unparseable input', () => {
     expect(formatDueTime('later')).toBe('')
     expect(formatDueTime('')).toBe('')
+  })
+})
+
+describe('formatDayHeading', () => {
+  it('names today and yesterday, also across a month, a year and a clock change', () => {
+    expect(formatDayHeading('2026-06-23', '2026-06-23')).toBe('Today')
+    expect(formatDayHeading('2026-06-30', '2026-07-01')).toBe('Yesterday')
+    expect(formatDayHeading('2025-12-31', '2026-01-01')).toBe('Yesterday')
+    expect(formatDayHeading('2026-03-08', '2026-03-09')).toBe('Yesterday')
+  })
+
+  it('writes any other day as weekday and date, with the year only for another year', () => {
+    expect(formatDayHeading('2026-12-20', '2026-12-25')).toBe('Sun, Dec 20')
+    expect(formatDayHeading('2025-12-31', '2026-06-23')).toBe('Wed, Dec 31, 2025')
+    expect(formatDayHeading('2026-01-02', '2026-06-23')).toBe('Fri, Jan 2')
+  })
+
+  it('keeps the calendar day on a device 14 hours ahead of UTC', () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    expect(formatDayHeading('2026-12-20', '2026-12-25')).toBe('Sun, Dec 20')
+    vi.unstubAllEnvs()
+  })
+})
+
+describe('formatTimeInTZ', () => {
+  it('writes the time on the clock of the given zone', () => {
+    expect(formatTimeInTZ('2026-06-23T20:18:00Z', 'America/New_York')).toBe('at 4:18 PM')
+    expect(formatTimeInTZ('2026-06-23T20:18:00Z', 'Asia/Tokyo')).toBe('at 5:18 AM')
+  })
+
+  it('returns an empty string for an unparseable instant', () => {
+    expect(formatTimeInTZ('nope', 'UTC')).toBe('')
   })
 })

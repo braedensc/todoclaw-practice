@@ -8,17 +8,20 @@ import { SleepingPuppy } from '../../components/SleepingPuppy'
 import { PawPrint } from '../../components/PawPrint'
 import { BoneIcon } from '../../components/BoneIcon'
 import { TodoClawPeek } from '../../components/TodoClawPeek'
-import { formatDateTime } from '../../lib/dates'
+import { useLocalToday } from '../../hooks/use-local-today'
+import { formatDayHeading, formatTimeInTZ, localDateInTZ } from '../../lib/dates'
 import { quadrantMeta } from '../../lib/quadrants'
 import { fmtFrequency, RC_COLOR, recurringStatus } from '../../lib/recurring'
+import { formatStartDay } from '../../lib/start-date'
 import type { History } from '../../types/history'
 import type { Task } from '../../types/task'
 
-// Done tab: the completion history, newest-first. The query already orders by completed_at
-// desc, so we render rows as-is. Each row is a mini grid-card: its left accent is the task's
-// quadrant color (from x/y), plus a recurring indicator when applicable — so a completion reads
-// like the card it came from. A row says nothing about the due date: a finished task can't be
-// overdue.
+// Done tab: the completion history, newest-first, split into the days of the user's saved time
+// zone. The query already orders by completed_at desc, so grouping keeps its order. Each row is a
+// mini grid-card: its left accent is the task's quadrant color (from x/y), plus a recurring
+// indicator when applicable — so a completion reads like the card it came from. A row whose task
+// has a due date says "was due …" after the time, in plain grey: a finished task can't be overdue.
+// A recurring chore says nothing, because its `due` is a reminder anchor, not a deadline.
 //
 // Restore (↩) is offered for any completion whose underlying task STILL EXISTS (is live, not
 // soft-deleted). It calls set_task_undone, which clears TODAY's done flag — the only thing that
@@ -39,6 +42,8 @@ interface HistoryRowProps {
   /** The live task this completion came from, if it still exists (drives the card styling). */
   task: Task | undefined
   timeZone: string
+  /** Today in the saved zone, 'YYYY-MM-DD': a due date of another year is shown with its year. */
+  today: string
   canRestore: boolean
   onRestore: () => void
   onDelete: () => void
@@ -49,6 +54,7 @@ function HistoryRow({
   entry,
   task,
   timeZone,
+  today,
   canRestore,
   onRestore,
   onDelete,
@@ -59,6 +65,7 @@ function HistoryRow({
   // Left accent mirrors the grid card's colored top border: recurring tasks carry their
   // RC_COLOR status hue, otherwise the quadrant color for (x, y); a deleted task is neutral.
   const accent = rc ? RC_COLOR[rc.code] : (quadrant?.color ?? DELETED_ACCENT)
+  const dueDay = task?.due && !task.recurring ? formatStartDay(task.due, today) : ''
 
   return (
     <li
@@ -97,7 +104,8 @@ function HistoryRow({
               ↻ {fmtFrequency(task.recurring.frequencyDays)}
             </span>
           )}
-          <span>{formatDateTime(entry.completed_at)}</span>
+          <span>{formatTimeInTZ(entry.completed_at, timeZone)}</span>
+          {dueDay && <span>was due {dueDay}</span>}
         </div>
       </div>
 
@@ -127,6 +135,7 @@ function HistoryRow({
 
 export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare?: boolean }) {
   const timeZone = useTimeZone()
+  const today = useLocalToday(timeZone)
 
   const history = useHistory()
   const restore = useRestoreTask()
@@ -210,6 +219,14 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
     body = <p className="text-accent">Couldn’t load your history. Try again.</p>
   } else {
     const entries = history.data ?? []
+    // A Map keeps insertion order, so newest-first entries give newest-first days.
+    const days = new Map<string, History[]>()
+    for (const entry of entries) {
+      const day = localDateInTZ(timeZone, new Date(entry.completed_at))
+      const sameDay = days.get(day)
+      if (sameDay) sameDay.push(entry)
+      else days.set(day, [entry])
+    }
     body = (
       <>
         <p className="mb-4 text-sm text-muted">
@@ -226,23 +243,33 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
             <p className="text-xs text-muted-light">Completed tasks come curl up here.</p>
           </div>
         ) : (
-          <ul className="space-y-2">
-            {entries.map((entry) => {
-              const task = entry.task_id ? liveTaskById.get(entry.task_id) : undefined
-              return (
-                <HistoryRow
-                  key={entry.id}
-                  entry={entry}
-                  task={task}
-                  timeZone={timeZone}
-                  canRestore={Boolean(task)}
-                  onRestore={() => handleRestore(entry)}
-                  onDelete={() => handleDelete(entry)}
-                  busy={busy}
-                />
-              )
-            })}
-          </ul>
+          <div className="space-y-3">
+            {[...days].map(([day, dayEntries]) => (
+              <div key={day}>
+                <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">
+                  {formatDayHeading(day, today)}
+                </h3>
+                <ul className="space-y-2">
+                  {dayEntries.map((entry) => {
+                    const task = entry.task_id ? liveTaskById.get(entry.task_id) : undefined
+                    return (
+                      <HistoryRow
+                        key={entry.id}
+                        entry={entry}
+                        task={task}
+                        timeZone={timeZone}
+                        today={today}
+                        canRestore={Boolean(task)}
+                        onRestore={() => handleRestore(entry)}
+                        onDelete={() => handleDelete(entry)}
+                        busy={busy}
+                      />
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
       </>
     )

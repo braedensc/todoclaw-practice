@@ -7,8 +7,11 @@ Done tab + the Done data layer (history table + atomic `daily_state` merge RPCs)
 - `DoneView.tsx` — the Done surface (its own dog-themed header banner + ✕ close live inside the
   parchment card). Presented as a centered popup on desktop (`DonePage`, a scrim + max-w-lg card)
   and a bottom sheet on mobile (`DoneSheet`), both off the `#/done` route. Renders `useHistory()` newest-first as
-  mini grid-cards: the row's left accent is the live task's quadrant color (from x/y), plus a
-  recurring indicator when the task has one. A row says nothing about the due date. **Restore**
+  mini grid-cards. The list is grouped by day, and a day is the user's own: the day headings and
+  the time in each row follow the time zone saved in their settings. In a card, the row's left
+  accent is the live task's quadrant color (from x/y), plus a recurring indicator when the task has
+  one. A task with a due date also says `was due Dec 20` after the time (with the year if it is not
+  this year); a recurring chore does not, because its date is only a reminder anchor. **Restore**
   (`↩`) appears for any
   completion whose task is still **live** (`canRestore` = the task is in `useTasks`) and calls
   `useRestoreTask` — it clears today's `done` flag so the task returns to the grid. **Delete**

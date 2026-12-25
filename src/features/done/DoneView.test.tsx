@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ConfirmProvider } from '../../components/use-confirm'
 import type { History } from '../../types/history'
@@ -144,14 +144,14 @@ describe('DoneView', () => {
   })
 
   it.each([
-    ['was due last week', '2026-06-16'],
-    ['is due today', '2026-06-23'],
-    ['is due in five days', '2026-06-28'],
-  ])('says nothing about the due date of a finished task that %s', (_when, due) => {
+    ['was due last week', '2026-06-16', 'was due Jun 16'],
+    ['is due today', '2026-06-23', 'was due Jun 23'],
+    ['is due in five days', '2026-06-28', 'was due Jun 28'],
+  ])('only adds the day, after the time, for a finished task that %s', (_when, due, words) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-06-23T18:00:00.000Z'))
     try {
-      // Two rows that differ only in the due date of their task must come out the same.
+      // Two rows that differ only in the due date of their task: the words are all that differs.
       const live = { x: 0.75, y: 0.25, recurring: null }
       tasksMock.mockReturnValue({
         data: [
@@ -165,12 +165,150 @@ describe('DoneView', () => {
         isError: false,
       })
       renderView()
-      const markup = (name: string) =>
-        (screen.getByText(name).closest('li') as HTMLElement).outerHTML.replaceAll(name, 'NAME')
-      expect(markup('Water plants')).toBe(markup('Sweep'))
-      expect(markup('Water plants')).not.toMatch(/due/i)
+      const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+      const markup = (name: string) => row(name).outerHTML.replaceAll(name, 'NAME')
+      const said = within(row('Water plants')).getByText(words)
+      // No colour of its own: it takes the grey of the line, like the time before it.
+      expect(said.attributes).toHaveLength(0)
+      expect(said.previousElementSibling).toHaveTextContent(/^at /)
+      expect(markup('Water plants')).toBe(
+        markup('Sweep').replace(/(<span>at [^<]*<\/span>)/, `$1<span>${words}</span>`),
+      )
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('gives the year of a due date only when it is not this year in the saved zone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    // Still 2026 in New York, the saved zone; already 2027 on the device.
+    vi.setSystemTime(new Date('2027-01-01T02:00:00.000Z'))
+    try {
+      const live = { x: 0.75, y: 0.25, recurring: null }
+      tasksMock.mockReturnValue({
+        data: [
+          { ...live, id: 't1', due: '2026-12-20' },
+          { ...live, id: 't2', due: '2025-12-20' },
+        ],
+      })
+      historyMock.mockReturnValue({
+        data: [entry(), entry({ id: 'h2', task_id: 't2' })],
+        isLoading: false,
+        isError: false,
+      })
+      renderView()
+      expect(screen.getByText('was due Dec 20')).toBeInTheDocument()
+      expect(screen.getByText('was due Dec 20, 2025')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('says nothing about the due date of a recurring chore, which is only a reminder day', () => {
+    tasksMock.mockReturnValue({
+      data: [{ id: 't1', x: 0.75, y: 0.25, due: '2026-06-16', recurring: { frequencyDays: 7 } }],
+    })
+    historyMock.mockReturnValue({ data: [entry()], isLoading: false, isError: false })
+    renderView()
+    expect(screen.getByRole('listitem')).not.toHaveTextContent(/due/i)
+  })
+})
+
+describe('DoneView grouped by day', () => {
+  beforeEach(() => {
+    // Only the clock is faked. The saved zone is New York (mocked above); the device is put in
+    // Tokyo, so anything read from the device's clock comes out wrong.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    vi.setSystemTime(new Date('2026-06-23T16:00:00.000Z')) // noon on June 23 in New York
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  function done(id: string, completedAt: string) {
+    return entry({ id, text: id, completed_at: completedAt })
+  }
+  function show(data: History[]) {
+    historyMock.mockReturnValue({ data, isLoading: false, isError: false })
+    return renderView()
+  }
+  const headings = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  const rowsUnder = (name: string) =>
+    within(screen.getByRole('heading', { level: 3, name }).parentElement as HTMLElement)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent)
+
+  it('puts each task under its day, newest first, with only the time in the row', () => {
+    show([
+      done('late today', '2026-06-23T15:30:00.000Z'),
+      done('early today', '2026-06-23T13:05:00.000Z'),
+      done('a day ago', '2026-06-22T20:18:00.000Z'),
+      done('last week', '2026-06-21T14:00:00.000Z'),
+      done('last year', '2025-12-31T17:00:00.000Z'),
+    ])
+    expect(headings()).toEqual(['Today', 'Yesterday', 'Sun, Jun 21', 'Wed, Dec 31, 2025'])
+    expect(rowsUnder('Today')).toEqual([
+      expect.stringContaining('late today'),
+      expect.stringContaining('early today'),
+    ])
+    expect(rowsUnder('Yesterday')).toEqual([expect.stringContaining('a day ago')])
+    expect(rowsUnder('Sun, Jun 21')).toEqual([expect.stringContaining('last week')])
+    expect(rowsUnder('Wed, Dec 31, 2025')).toEqual([expect.stringContaining('last year')])
+    expect(screen.getByText('at 4:18 PM')).toBeInTheDocument()
+    for (const row of screen.getAllByRole('listitem')) {
+      expect(row).not.toHaveTextContent(/Jun|Dec/)
+    }
+  })
+
+  it('takes day and time from the saved zone, not the device’s, just before midnight', () => {
+    const lateEvening = '2026-06-23T03:50:00.000Z' // 11:50 PM on June 22 in New York
+    expect(new Date(lateEvening).getDate()).toBe(23) // the device already reads June 23
+    show([done('night owl', lateEvening)])
+    expect(headings()).toEqual(['Yesterday'])
+    expect(screen.getByText('at 11:50 PM')).toBeInTheDocument()
+  })
+
+  it('moves Today to Yesterday when the list stays open past midnight', () => {
+    show([done('a', '2026-06-23T15:30:00.000Z')])
+    expect(headings()).toEqual(['Today'])
+    vi.setSystemTime(new Date('2026-06-24T04:00:30.000Z')) // just past midnight in New York
+    fireEvent.focus(window)
+    expect(headings()).toEqual(['Yesterday'])
+  })
+
+  it('styles a day heading like the small headings among the daily habits', () => {
+    show([done('a', '2026-06-23T15:30:00.000Z')])
+    expect(screen.getByRole('heading', { level: 2, name: 'Done' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Today' })).toHaveClass(
+      'mb-1.5 text-xs font-medium uppercase tracking-wide text-muted',
+    )
+  })
+
+  it('drops a day’s heading once its last task has left the list', () => {
+    const today = done('a', '2026-06-23T15:30:00.000Z')
+    const yesterday = done('b', '2026-06-22T15:30:00.000Z')
+    const view = show([today, yesterday])
+    historyMock.mockReturnValue({ data: [yesterday], isLoading: false, isError: false })
+    view.rerender(
+      <ConfirmProvider>
+        <DoneView />
+      </ConfirmProvider>,
+    )
+    expect(headings()).toEqual(['Yesterday'])
+  })
+
+  it.each([
+    ['loading', { isLoading: true, isError: false }, 'Loading…'],
+    ['failed', { isLoading: false, isError: true }, 'Couldn’t load your history. Try again.'],
+    ['empty', { data: [], isLoading: false, isError: false }, /Nothing done yet/],
+  ])('shows no day heading when the list is %s', (_state, result, words) => {
+    historyMock.mockReturnValue(result)
+    renderView()
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(headings()).toEqual([])
   })
 })

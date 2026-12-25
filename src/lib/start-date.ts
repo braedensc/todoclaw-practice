@@ -49,9 +49,17 @@ export function pauseClearsDue(
  * Human day for a start date — "Aug 1" (host locale). Pure UTC-noon date math like the
  * SchedulePanel calendar cells: the string already IS the user's wall-clock day, so projecting
  * it through a timezone would be wrong. Returns '' for an unparseable input.
+ *
+ * The Done list uses it for a due date too, and passes `today` ('YYYY-MM-DD'): a day outside
+ * today's year then carries its year.
  */
-export function formatStartDay(iso: string): string {
+export function formatStartDay(iso: string, today?: string): string {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  return d.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: !today || iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    timeZone: 'UTC',
+  })
 }

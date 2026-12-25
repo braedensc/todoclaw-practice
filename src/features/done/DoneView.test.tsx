@@ -142,6 +142,78 @@ describe('DoneView', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(deleteEntryMutate).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['was due last week', '2026-06-16', 'was due Jun 16'],
+    ['is due today', '2026-06-23', 'was due Jun 23'],
+    ['is due in five days', '2026-06-28', 'was due Jun 28'],
+  ])('only adds the day, after the time, for a finished task that %s', (_when, due, words) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-23T18:00:00.000Z'))
+    try {
+      // Two rows that differ only in the due date of their task: the words are all that differs.
+      const live = { x: 0.75, y: 0.25, recurring: null }
+      tasksMock.mockReturnValue({
+        data: [
+          { ...live, id: 't1', due },
+          { ...live, id: 't2', due: null },
+        ],
+      })
+      historyMock.mockReturnValue({
+        data: [entry({ text: 'Water plants' }), entry({ id: 'h2', task_id: 't2', text: 'Sweep' })],
+        isLoading: false,
+        isError: false,
+      })
+      renderView()
+      const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+      const markup = (name: string) => row(name).outerHTML.replaceAll(name, 'NAME')
+      const said = within(row('Water plants')).getByText(words)
+      // No colour of its own: it takes the grey of the line, like the time before it.
+      expect(said.attributes).toHaveLength(0)
+      expect(said.previousElementSibling).toHaveTextContent(/^at /)
+      expect(markup('Water plants')).toBe(
+        markup('Sweep').replace(/(<span>at [^<]*<\/span>)/, `$1<span>${words}</span>`),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives the year of a due date only when it is not this year in the saved zone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    // Still 2026 in New York, the saved zone; already 2027 on the device.
+    vi.setSystemTime(new Date('2027-01-01T02:00:00.000Z'))
+    try {
+      const live = { x: 0.75, y: 0.25, recurring: null }
+      tasksMock.mockReturnValue({
+        data: [
+          { ...live, id: 't1', due: '2026-12-20' },
+          { ...live, id: 't2', due: '2025-12-20' },
+        ],
+      })
+      historyMock.mockReturnValue({
+        data: [entry(), entry({ id: 'h2', task_id: 't2' })],
+        isLoading: false,
+        isError: false,
+      })
+      renderView()
+      expect(screen.getByText('was due Dec 20')).toBeInTheDocument()
+      expect(screen.getByText('was due Dec 20, 2025')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('says nothing about the due date of a recurring chore, which is only a reminder day', () => {
+    tasksMock.mockReturnValue({
+      data: [{ id: 't1', x: 0.75, y: 0.25, due: '2026-06-16', recurring: { frequencyDays: 7 } }],
+    })
+    historyMock.mockReturnValue({ data: [entry()], isLoading: false, isError: false })
+    renderView()
+    expect(screen.getByRole('listitem')).not.toHaveTextContent(/due/i)
+  })
 })
 
 describe('DoneView grouped by day', () => {

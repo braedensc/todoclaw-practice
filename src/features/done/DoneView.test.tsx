@@ -142,4 +142,35 @@ describe('DoneView', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(deleteEntryMutate).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['was due last week', '2026-06-16'],
+    ['is due today', '2026-06-23'],
+    ['is due in five days', '2026-06-28'],
+  ])('says nothing about the due date of a finished task that %s', (_when, due) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-23T18:00:00.000Z'))
+    try {
+      // Two rows that differ only in the due date of their task must come out the same.
+      const live = { x: 0.75, y: 0.25, recurring: null }
+      tasksMock.mockReturnValue({
+        data: [
+          { ...live, id: 't1', due },
+          { ...live, id: 't2', due: null },
+        ],
+      })
+      historyMock.mockReturnValue({
+        data: [entry({ text: 'Water plants' }), entry({ id: 'h2', task_id: 't2', text: 'Sweep' })],
+        isLoading: false,
+        isError: false,
+      })
+      renderView()
+      const markup = (name: string) =>
+        (screen.getByText(name).closest('li') as HTMLElement).outerHTML.replaceAll(name, 'NAME')
+      expect(markup('Water plants')).toBe(markup('Sweep'))
+      expect(markup('Water plants')).not.toMatch(/due/i)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

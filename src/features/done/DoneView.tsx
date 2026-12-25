@@ -9,17 +9,16 @@ import { PawPrint } from '../../components/PawPrint'
 import { BoneIcon } from '../../components/BoneIcon'
 import { TodoClawPeek } from '../../components/TodoClawPeek'
 import { formatDateTime } from '../../lib/dates'
-import { daysUntil } from '../../lib/scoring'
 import { quadrantMeta } from '../../lib/quadrants'
 import { fmtFrequency, RC_COLOR, recurringStatus } from '../../lib/recurring'
-import { DUE_BADGE_MUTED, DUE_BADGE_URGENT } from '../../lib/visual-urgency'
 import type { History } from '../../types/history'
 import type { Task } from '../../types/task'
 
 // Done tab: the completion history, newest-first. The query already orders by completed_at
 // desc, so we render rows as-is. Each row is a mini grid-card: its left accent is the task's
-// quadrant color (from x/y), plus a recurring indicator and due badge when applicable — so a
-// completion reads like the card it came from.
+// quadrant color (from x/y), plus a recurring indicator when applicable — so a completion reads
+// like the card it came from. A row says nothing about the due date: a finished task can't be
+// overdue.
 //
 // Restore (↩) is offered for any completion whose underlying task STILL EXISTS (is live, not
 // soft-deleted). It calls set_task_undone, which clears TODAY's done flag — the only thing that
@@ -57,7 +56,6 @@ function HistoryRow({
 }: HistoryRowProps) {
   const rc = recurringStatus(task?.recurring, { timeZone })
   const quadrant = task && task.x != null && task.y != null ? quadrantMeta(task.x, task.y) : null
-  const days = task ? daysUntil(task.due, { timeZone }) : null
   // Left accent mirrors the grid card's colored top border: recurring tasks carry their
   // RC_COLOR status hue, otherwise the quadrant color for (x, y); a deleted task is neutral.
   const accent = rc ? RC_COLOR[rc.code] : (quadrant?.color ?? DELETED_ACCENT)
@@ -99,14 +97,6 @@ function HistoryRow({
               ↻ {fmtFrequency(task.recurring.frequencyDays)}
             </span>
           )}
-          {days !== null && (
-            <span
-              className="rounded-[3px] px-[5px] py-px font-bold text-on-accent"
-              style={{ backgroundColor: days <= 2 ? DUE_BADGE_URGENT : DUE_BADGE_MUTED }}
-            >
-              {days < 0 ? 'overdue' : days === 0 ? 'due today' : `due ${days}d`}
-            </span>
-          )}
           <span>{formatDateTime(entry.completed_at)}</span>
         </div>
       </div>
@@ -146,7 +136,7 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
 
   // Live tasks by id — useTasks already excludes soft-deleted rows. A completion is restorable
   // only while its task is still here (set_task_undone can't bring back a soft-deleted task),
-  // and the live row is what supplies the mini-card's quadrant / recurring / due styling.
+  // and the live row is what supplies the mini-card's quadrant / recurring styling.
   const liveTaskById = useMemo(
     () => new Map((tasks.data ?? []).map((t) => [t.id, t] as const)),
     [tasks.data],

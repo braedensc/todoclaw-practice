@@ -8,7 +8,8 @@ Done tab + the Done data layer (history table + atomic `daily_state` merge RPCs)
   parchment card). Presented as a centered popup on desktop (`DonePage`, a scrim + max-w-lg card)
   and a bottom sheet on mobile (`DoneSheet`), both off the `#/done` route. Renders `useHistory()` newest-first as
   mini grid-cards: the row's left accent is the live task's quadrant color (from x/y), plus a
-  recurring indicator and a due badge when the task has them. **Restore** (`↩`) appears for any
+  recurring indicator when the task has one. A row says nothing about the due date. **Restore**
+  (`↩`) appears for any
   completion whose task is still **live** (`canRestore` = the task is in `useTasks`) and calls
   `useRestoreTask` — it clears today's `done` flag so the task returns to the grid. **Delete**
   (`×`) removes THIS completion **record** from the list (`useDeleteHistoryEntry`) after a

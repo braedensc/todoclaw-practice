@@ -83,7 +83,7 @@ export function dueInstant(due: string, dueTime: string, timeZone: string): Date
 
 /**
  * Human display of an ISO instant as `"May 19 at 12:18 AM"` (host-locale month/day + time).
- * Used by the Done tab and the Backups panel for completion/snapshot timestamps. Unlike
+ * Used by the Backups panel for snapshot timestamps. Unlike
  * `localDateInTZ` (a correctness-critical partition key), this is presentation only — it follows
  * the browser locale. Returns `''` for an unparseable input.
  */
@@ -93,6 +93,36 @@ export function formatDateTime(iso: string): string {
   const day = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   return `${day} at ${time}`
+}
+
+/**
+ * `"at 4:18 PM"`: the time of day an ISO instant has on the clock of `timeZone` (host-locale
+ * format). The Done list shows it under a day heading. Returns `''` for an unparseable input.
+ */
+export function formatTimeInTZ(iso: string, timeZone: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone })
+  return `at ${time}`
+}
+
+/**
+ * Heading for one calendar day, seen from `today` (both 'YYYY-MM-DD'): "Today", "Yesterday",
+ * else weekday and date ("Sun, Dec 20"), with the year when it is not today's year. Pure
+ * calendar math at UTC noon: the zone was already applied when the day string was made.
+ */
+export function formatDayHeading(day: string, today: string): string {
+  if (day === today) return 'Today'
+  const yesterday = new Date(`${today}T12:00:00Z`)
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
+  if (day === yesterday.toISOString().slice(0, 10)) return 'Yesterday'
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    timeZone: 'UTC',
+  })
 }
 
 /**

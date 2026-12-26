@@ -16,7 +16,9 @@ Done tab + the Done data layer (history table + atomic `daily_state` merge RPCs)
   completion whose task is still **live** (`canRestore` = the task is in `useTasks`) and calls
   `useRestoreTask` — it clears today's `done` flag so the task returns to the grid. **Delete**
   (`×`) removes THIS completion **record** from the list (`useDeleteHistoryEntry`) after a
-  confirm; the task is untouched.
+  confirm; the task is untouched. If loading the list again fails, people still see the list from
+  before, under a note that says so and a `Load again` button (a failed first load shows its own
+  words with the same button).
 - `use-history.ts`:
   - `useHistory()` — query `history` ordered `completed_at desc`, key `['history']`.
   - `useMarkTaskDone()` — calls the `set_task_done` RPC (atomic merge of today's

@@ -216,6 +216,66 @@ describe('DoneView', () => {
   })
 })
 
+describe('DoneView when loading fails', () => {
+  const refetch = vi.fn()
+  const again = () => screen.getByRole('button', { name: 'Load again' })
+  const stale = 'Couldn’t refresh your history. This is the list from before.'
+  const failed = 'Couldn’t load your history. Try again.'
+  function result(over: object) {
+    return { isLoading: false, isError: true, isFetching: false, refetch, ...over }
+  }
+
+  it('keeps the list, with its heading and buttons, under an announced notice', async () => {
+    historyMock.mockReturnValue(result({ data: [entry()] }))
+    renderView()
+    const notice = screen.getByRole('alert')
+    expect(notice).toHaveTextContent(stale)
+    expect(notice).toHaveClass('text-accent')
+    const heading = screen.getByRole('heading', { level: 3 })
+    expect(notice.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByText(failed)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Restore/i }))
+    expect(restoreMutate).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Delete "Ship PR6"/i }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Delete$/ }))
+    await waitFor(() => expect(deleteEntryMutate).toHaveBeenCalledWith('h1'))
+  })
+
+  it.each([
+    ['a reload', [entry()]],
+    ['the first load', undefined],
+  ])('loads once more from the button after %s failed', (_which, data) => {
+    historyMock.mockReturnValue(result({ data }))
+    renderView()
+    expect(again()).toBeEnabled()
+    fireEvent.click(again())
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('shows the same words as before when the very first load fails', () => {
+    historyMock.mockReturnValue(result({ data: undefined }))
+    renderView()
+    expect(screen.getByRole('alert')).toHaveTextContent(failed)
+    expect(screen.queryByText(stale)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing done yet/)).not.toBeInTheDocument()
+  })
+
+  it('cannot be pressed while the list is loading, and goes once it has loaded', () => {
+    historyMock.mockReturnValue(result({ data: [entry()], isFetching: true }))
+    const view = renderView()
+    expect(again()).toBeDisabled()
+    historyMock.mockReturnValue(result({ data: [entry()], isError: false }))
+    view.rerender(
+      <ConfirmProvider>
+        <DoneView />
+      </ConfirmProvider>,
+    )
+    expect(screen.queryByRole('button', { name: 'Load again' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
 describe('DoneView grouped by day', () => {
   beforeEach(() => {
     // Only the clock is faked. The saved zone is New York (mocked above); the device is put in

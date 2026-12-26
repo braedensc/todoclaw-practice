@@ -155,10 +155,9 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
   const handleRestore = (entry: History) => {
     if (!entry.task_id) return
     const taskId = entry.task_id
-    // Restoring undoes the completion, so the entry should also leave the Done list — drop the
-    // history record once the task is back. Sequenced (delete on restore success) so a restore
-    // failure leaves the row intact rather than silently deleting the record.
-    restore.mutate({ taskId, timeZone }, { onSuccess: () => deleteEntry.mutate(entry.id) })
+    // Restoring undoes the completion, so the entry also leaves the Done list.
+    restore.mutate({ taskId, timeZone })
+    deleteEntry.mutate(entry.id)
   }
 
   const handleDelete = async (entry: History) => {

@@ -82,8 +82,11 @@ describe('DoneView', () => {
     renderView()
     const restore = screen.getByRole('button', { name: /Restore/i })
     fireEvent.click(restore)
-    expect(restoreMutate).toHaveBeenCalled()
-    // The completion record is removed from the Done list.
+    expect(restoreMutate).toHaveBeenCalledWith(
+      { taskId: 't1', timeZone: 'America/New_York' },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    )
+    // On restore success the completion record is removed from the Done list.
     expect(deleteEntryMutate).toHaveBeenCalledWith('h1')
   })
 

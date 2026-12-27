@@ -212,11 +212,29 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
     </header>
   )
 
+  // The words for a failed load, with the way out. `alert` so a screen reader says them without
+  // focus being moved there.
+  const loadFailed = (words: string) => (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p role="alert" className="text-accent">
+        {words}
+      </p>
+      <button
+        type="button"
+        onClick={() => void history.refetch()}
+        disabled={history.isFetching}
+        className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
+      >
+        Load again
+      </button>
+    </div>
+  )
+
   let body: ReactNode
   if (history.isLoading) {
     body = <p className="text-muted">Loading…</p>
-  } else if (history.isError) {
-    body = <p className="text-accent">Couldn’t load your history. Try again.</p>
+  } else if (history.isError && !history.data) {
+    body = loadFailed('Couldn’t load your history. Try again.')
   } else {
     const entries = history.data ?? []
     // A Map keeps insertion order, so newest-first entries give newest-first days.
@@ -229,6 +247,9 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
     }
     body = (
       <>
+        {/* A reload failed: the list from the last good load stays on screen. */}
+        {history.isError &&
+          loadFailed('Couldn’t refresh your history. This is the list from before.')}
         <p className="mb-4 text-sm text-muted">
           Your completion history, newest first. <span aria-hidden>↩</span> returns a task to the
           grid (and off this list); <span aria-hidden>×</span> removes the record from this list.

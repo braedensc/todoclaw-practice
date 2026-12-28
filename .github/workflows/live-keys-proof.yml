@@ -1,6 +1,7 @@
 name: Live keys proof
 # Practice copy only. It asks for a test key that is kept the way Todoclaw's live keys are kept.
-# From main it must get the key. From any other branch GitHub must refuse. The value is a plain word.
+# Since the release step it gets the key only from a release's tag. From main and any other branch GitHub must refuse.
+# The value is a plain word.
 on:
   workflow_dispatch:
 
@@ -9,6 +10,7 @@ permissions: {}
 jobs:
   proof:
     name: Ask for the test key
+    if: contains(fromJSON('["braedensc", "github-actions[bot]"]'), github.triggering_actor)
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:

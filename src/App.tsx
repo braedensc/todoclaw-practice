@@ -11,6 +11,7 @@ import { WorkArea } from './features/shell/WorkArea'
 import { MobileBottomNav } from './features/shell/MobileBottomNav'
 import { MoreSheet } from './features/shell/MoreSheet'
 import { RotateGridHint } from './features/shell/RotateGridHint'
+import { TabTitle } from './features/shell/TabTitle'
 import { MobileAddSheet } from './features/shell/MobileAddSheet'
 import { useQuadrantFocus } from './features/shell/use-quadrant-focus'
 import { useGridOnly } from './features/shell/use-grid-only'
@@ -284,6 +285,7 @@ function AppShell() {
           : 'relative min-h-full w-full wide:min-h-screen'
       }
     >
+      <TabTitle />
       <div
         // Page background — the gutters either side of the centered column, and any space below the
         // content. Pressing it closes the open desktop chat rail (ChatRail/useBackgroundDismiss);

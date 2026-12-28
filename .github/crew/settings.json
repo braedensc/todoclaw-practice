@@ -1,7 +1,5 @@
 {
-  "people": [
-    "braedensc"
-  ],
+  "people": ["braedensc"],
   "crew": "scrumlord-crew",
   "tags": "release-*",
   "live_branch": "production",

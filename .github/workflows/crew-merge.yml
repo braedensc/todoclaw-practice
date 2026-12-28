@@ -18,14 +18,14 @@ name: Crew merge
 on:
   # The checks of a pull request, or of main, have ended. These are the names of the workflows that bring the checks.
   workflow_run:
-    workflows: ["CI", "PR base"]
+    workflows: ['CI', 'PR base']
     types: [completed]
   # The crew asks for a merge.
   issue_comment:
     types: [created]
   # If GitHub had no answer at one of these times: twice a day.
   schedule:
-    - cron: "23 4,16 * * *"
+    - cron: '23 4,16 * * *'
 
 permissions: {}
 

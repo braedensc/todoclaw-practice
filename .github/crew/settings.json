@@ -29,6 +29,6 @@
   ],
   "merges": {
     "updates": true,
-    "crew": false
+    "crew": true
   }
 }

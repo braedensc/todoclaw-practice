@@ -1,13 +1,11 @@
 name: Play the app
 
 # Builds the small iPhone app in pocket/, opens it in a simulator, plays through it, and leaves pictures and a log.
-# It only reads, holds no key, and ends after 30 minutes.
+# The first job runs what somebody proposes, so it only reads. The second one runs nothing of the project: it keeps the pictures where the crew can fetch them.
 on:
   pull_request:
-    paths: ["pocket/**", ".github/workflows/play-pocket.yml"]
   push:
-    branches: [main, feat/pocket-app, "crew/proof-*"]
-    paths: ["pocket/**", ".github/workflows/play-pocket.yml"]
+    branches: [feat/pocket-app, "crew/proof-*"]
   workflow_dispatch:
 
 permissions:
@@ -18,14 +16,43 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sh pocket/play.sh out
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: pictures
           path: out/
           if-no-files-found: error
           retention-days: 30
+
+  keep:
+    name: Keep the pictures
+    needs: play
+    if: ${{ !cancelled() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pictures
+          path: left
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          there="https://github.com/$GITHUB_REPOSITORY"
+          mkdir kept
+          find left -maxdepth 1 -type f -size -5M \( -name '*.png' -o -name '*.jpg' -o -name '*.txt' \) | sort | head -n 80 | while read -r one; do cp -- "$one" kept/; done
+          cd kept
+          git init -q .
+          git add -A
+          git -c user.name="The crew" -c user.email=crew@localhost commit -q -m "What the player left"
+          git push -q --force "$there" "HEAD:refs/crew/pictures/$GITHUB_RUN_ID"
+          git ls-remote "$there" 'refs/crew/pictures/*' | sed 's,.*/,,' | sort -n | head -n -40 | while read -r old; do
+            git push -q "$there" --delete "refs/crew/pictures/$old"
+          done

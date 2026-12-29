@@ -1,0 +1,149 @@
+# Merges into main what may be merged without a person, one pull request after the other.
+#
+# What that is stands in .github/crew/settings.json, under `merges`, and only the owner can change that file:
+#   updates   small updates of npm packages from Dependabot
+#   crew      changes of the crew, once the reviewer and the tester said yes and the crew asked for the merge
+# At the top of .github/crew/merge.py stands what holds a change back. If it is not sure, it leaves the change to a person.
+#
+# Switch it off at once: on GitHub under Settings, Secrets and variables, Actions, Variables, make CREW_MERGES with the word off.
+#
+# For whoever changes this file:
+# - GitHub always takes the copy from main, for all three ways to start it. Nothing out of a pull request runs here.
+# - It takes nothing from what started it. It looks at all open pull requests each time, so a start that got lost does no harm.
+# - Never write ${{ }} into a line under `run:`. A title could give an order there. Hand it over under `env:`.
+#
+# make_files.py wrote this file once. From then on it belongs to the project, and nothing writes over it.
+name: Crew merge
+
+on:
+  # The checks of a pull request, or of main, have ended. These are the names of the workflows that bring the checks.
+  workflow_run:
+    workflows: ['CI', 'PR base']
+    types: [completed]
+  # The crew asks for a merge.
+  issue_comment:
+    types: [created]
+  # If GitHub had no answer at one of these times: twice a day.
+  schedule:
+    - cron: '23 4,16 * * *'
+
+permissions: {}
+
+# One after the other, and a merge is never cut off in the middle. All that wait stay in line. Without `queue: max`, any comment
+# from anybody would push out the start that waits there, because it stands in this line too, before `if` sends it away.
+concurrency:
+  group: crew-merge
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  judge:
+    name: Is there one that may be merged?
+    if: >-
+      vars.CREW_MERGES != 'off' && (github.event_name == 'schedule' ||
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' ||
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.login == 'scrumlord-crew' &&
+      startsWith(github.event.comment.body, 'Ready for the helper to merge.'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      statuses: read
+      pull-requests: write # only for its comments
+    outputs:
+      number: ${{ steps.may.outputs.number }}
+      commit: ${{ steps.may.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      - name: Look at each open pull request
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREW_MERGES: ${{ vars.CREW_MERGES }}
+        run: python3 .github/crew/merge.py may
+      - name: Say under a pull request what holds it back
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/crew/merge.py explain
+
+  merge:
+    name: Merge it
+    needs: judge
+    if: needs.judge.outputs.number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: merge
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      statuses: read
+      pull-requests: write # only for its comments
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      # Somebody can start only this job again, days later. So it looks again, at the same commit.
+      - name: Is that still so?
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREW_MERGES: ${{ vars.CREW_MERGES }}
+          ONLY: ${{ needs.judge.outputs.number }}
+          COMMIT: ${{ needs.judge.outputs.commit }}
+        run: python3 .github/crew/merge.py may
+      - name: The helper signs in, only for this project
+        id: helper
+        if: steps.may.outputs.number != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.CREW_HELPER_ID }}
+          private-key: ${{ secrets.CREW_HELPER_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # With `sha` GitHub merges only the commit that was looked at. If a new one came in between, there or on main, it
+      # refuses, and the checks of that new commit start all of this again.
+      # The helper's own key does this. A merge with GitHub's key for jobs would start no checks on main.
+      # GitHub ends such a script at the first order that fails. So the orders that may fail have an || behind them.
+      - name: Merge exactly this commit
+        id: merge
+        if: steps.may.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.helper.outputs.token }}
+          NUMBER: ${{ steps.may.outputs.number }}
+          COMMIT: ${{ steps.may.outputs.commit }}
+        run: |
+          said="$RUNNER_TEMP/said"
+          choice='if .allow_squash_merge != false then "squash" elif .allow_merge_commit then "merge" else "rebase" end'
+          way=$(gh api "repos/$GITHUB_REPOSITORY" --jq "$choice") || way=squash
+          answer=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/merge" -f merge_method="$way" -f sha="$COMMIT" 2> "$said") || true
+          if [ "$(printf '%s' "$answer" | jq -r '.merged' 2> /dev/null)" = true ]; then
+            echo "outcome=merged" >> "$GITHUB_OUTPUT"
+            echo "merged=$(printf '%s' "$answer" | jq -r '.sha')" >> "$GITHUB_OUTPUT"
+          elif grep -q -e 'HTTP 409' -e 'Base branch was modified' "$said"; then
+            echo "outcome=moved" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=refused" >> "$GITHUB_OUTPUT"
+            echo "said=$(tr -s '[:space:][:cntrl:]' ' ' < "$said" | tail -c 300)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Say how it went
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.merge.outputs.outcome }}
+          NUMBER: ${{ needs.judge.outputs.number }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          SAID: ${{ steps.merge.outputs.said }}
+        run: python3 .github/crew/merge.py explain

@@ -1,0 +1,34 @@
+{
+  "people": ["braedensc"],
+  "crew": "scrumlord-crew",
+  "tags": "release-*",
+  "live_branch": "production",
+  "database": null,
+  "checks": [
+    "DEFINER-scope coverage (static)",
+    "Deno",
+    "E2E (smoke)",
+    "Edge-fetch lint (static)",
+    "Hook battery",
+    "Lint",
+    "RLS coverage (live DB)",
+    "RLS coverage (static)",
+    "Secret scan + forbidden paths",
+    "Test",
+    "Typecheck",
+    "Volume-bound coverage (static)"
+  ],
+  "safety_files": [
+    ".claude/",
+    ".github/",
+    ".husky/",
+    "delivery.json",
+    "scripts/gh_fallback.py",
+    ".secretlintrc.json",
+    ".secretlintignore"
+  ],
+  "merges": {
+    "updates": true,
+    "crew": true
+  }
+}

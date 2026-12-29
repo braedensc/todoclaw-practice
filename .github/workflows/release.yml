@@ -1,0 +1,155 @@
+# A release goes live. This starts when you press "Publish release" on GitHub, and at no other time.
+#
+#   may    Did you press it? Is this version on main, is it the newest release, are its checks green?
+#   live   The live branch gets the files of this version. The hosting service shows that branch to everybody.
+#   look   Does it answer?
+#   tell   The release's text on GitHub says how it went, and has a link for the way back.
+#
+# If one says no, those after it don't start. Only `tell` always does.
+#
+# For whoever changes this file:
+# - A release brings its own copy of this file along, an old one too. The program that it asks is always the newest, from
+#   main. So the names of the jobs, of their outputs and of the variables here stay as they are.
+# - Each job with the place `live` asks the program first. Whoever may send changes here can start an old run again.
+# - Never write ${{ }} into a line under `run:`. A title could give an order there. Hand it over under `env:`.
+# - Give a key only to the one step that needs it.
+#
+# make_files.py wrote this file once. From then on it belongs to the project, and nothing writes over it.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+# One after the other. When its turn comes, a release looks again whether a newer one is there. If so, it stays out.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  may:
+    name: May it go live?
+    if: startsWith(github.event.release.tag_name, 'release-') && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.may.outputs.tag }}
+      number: ${{ steps.may.outputs.number }}
+      name: ${{ steps.may.outputs.name }}
+      back: ${{ steps.may.outputs.back }}
+      stays: ${{ steps.may.outputs.stays }}
+      why: ${{ steps.may.outputs.why }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      - name: Who pressed, and is this version good?
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/crew/release.py may
+
+  live:
+    name: The live branch gets this version
+    needs:
+      - may
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: live
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.set.outputs.commit }}
+      why: ${{ steps.may.outputs.why || steps.set.outputs.why }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      - name: May this job begin?
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/crew/release.py may
+      - name: The helper signs in, only for the files of this project
+        id: helper
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.CREW_HELPER_ID }}
+          private-key: ${{ secrets.CREW_HELPER_KEY }}
+          permission-contents: write
+      - name: The live branch gets the files
+        id: set
+        env:
+          GH_TOKEN: ${{ steps.helper.outputs.token }}
+          HELPER: ${{ steps.helper.outputs.app-slug }}
+        run: python3 .github/crew/release.py set
+
+  look:
+    name: Does it answer?
+    needs:
+      - may
+      - live
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+      deployments: read
+    outputs:
+      says: ${{ steps.look.outputs.says }}
+      why: ${{ steps.look.outputs.why }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      - name: Has the hosting service taken it over, and does it answer?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_COMMIT: ${{ needs.live.outputs.commit }}
+          # One line for each: the number that it answers with when all is well, and the address. {number} becomes 15 or 1.4.2.
+          ADDRESSES: |
+            200 https://todoclaw-psi.vercel.app
+            401 https://hknmhkzumkjhylxclrcy.supabase.co/rest/v1/
+        run: python3 .github/crew/release.py look
+
+  tell:
+    name: Write down how it went
+    needs:
+      - may
+      - live
+      - look
+    if: always() && needs.may.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/crew
+          persist-credentials: false
+      - name: The release's text says how it went
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 .github/crew/release.py tell

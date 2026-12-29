@@ -274,6 +274,11 @@ export function useAiChat() {
           for (const domain of ev.mutated as string[]) {
             const key = DOMAIN_QUERY_KEYS[domain]
             if (key) void queryClient.invalidateQueries({ queryKey: key })
+            // Done and restore also write tasks.completed_at, and restore_task reports only
+            // daily_state: without this the cached task stays completed (e.g. for the tab count).
+            if (domain === 'daily_state') {
+              void queryClient.invalidateQueries({ queryKey: DOMAIN_QUERY_KEYS.tasks })
+            }
           }
         }
         if (!live) break

@@ -72,13 +72,19 @@ describe('DueTodayTitle', () => {
     const { client } = setup([task(), task({ id: 't2' })])
     await titleIs('(2) TodoClaw')
 
+    // Done writes both the done map and tasks.completed_at; restore clears both.
     act(() => {
       client.setQueryData(['daily_state', TODAY], { ...EMPTY_DAILY_STATE, done: { t1: true } })
+      client.setQueryData(
+        ['tasks'],
+        [task({ completed_at: '2026-06-24T16:00:00Z' }), task({ id: 't2' })],
+      )
     })
     await titleIs('(1) TodoClaw')
 
     act(() => {
       client.setQueryData(['daily_state', TODAY], { ...EMPTY_DAILY_STATE, done: { t1: false } })
+      client.setQueryData(['tasks'], [task(), task({ id: 't2' })])
     })
     await titleIs('(2) TodoClaw')
   })

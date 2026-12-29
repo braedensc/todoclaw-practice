@@ -424,6 +424,29 @@ describe('useAiChat', () => {
     expect(keys).toContainEqual(['daily_state'])
   })
 
+  it('live-refresh: a daily_state change also reloads the tasks', async () => {
+    // What restore_task reports, though it also clears tasks.completed_at.
+    fetchMock.mockResolvedValueOnce(
+      sseResponse([
+        session('s'),
+        {
+          type: 'tool-result',
+          tool_use_id: 't1',
+          name: 'restore_task',
+          ok: true,
+          summary: 'Restored "x".',
+          mutated: ['daily_state'],
+        },
+        ...endTurn(),
+      ]),
+    )
+    const { result } = renderHook(() => useAiChat(), { wrapper })
+    act(() => result.current.send('bring x back'))
+    await waitFor(() => expect(result.current.busy).toBe(false))
+    const keys = invalidateSpy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] })?.queryKey)
+    expect(keys).toContainEqual(['tasks'])
+  })
+
   it('live-refresh: a FAILED tool-result does not invalidate its data domain', async () => {
     fetchMock.mockResolvedValueOnce(
       sseResponse([

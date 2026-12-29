@@ -1,8 +1,10 @@
 // How many tasks are due today and still open. The browser tab's title shows the number.
 
+import { minutesUntilDueTime } from './dates'
 import { recurringDoneToday, recurringStatus } from './recurring'
 import { daysUntil } from './scoring'
 import { isDormant } from './start-date'
+import { urgencyTier } from './visual-urgency'
 import type { Task } from '../types/task'
 
 /**
@@ -24,6 +26,10 @@ export function countDueToday(
     if (recurringDoneToday(task.recurring, timeZone, now)) return false
     const chore = recurringStatus(task.recurring, { timeZone, now })
     if (chore) return chore.daysLeft === 0 || chore.daysLeft === -1
-    return daysUntil(task.due, { timeZone, now }) === 0
+    const days = daysUntil(task.due, { timeZone, now })
+    if (days !== 0) return false
+    // A task with a due time is overdue once that time has passed, by the same rule as its card.
+    const minutes = minutesUntilDueTime(task.due, task.due_time, timeZone, now)
+    return urgencyTier(days, minutes) !== 'overdue'
   }).length
 }

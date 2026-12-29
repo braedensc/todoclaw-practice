@@ -46,6 +46,13 @@ describe('countDueToday', () => {
     expect(count({ start_date: TODAY })).toBe(1)
   })
 
+  it('leaves out a task whose due time has passed, and keeps one still to come', () => {
+    // `now` is 22:00 on the user's clock.
+    expect(count({ due_time: '21:59:00' })).toBe(0)
+    expect(count({ due_time: '22:00:00' })).toBe(1)
+    expect(count({ due_time: '23:00:00' })).toBe(1)
+  })
+
   it('counts a recurring chore by its cadence, not by its reminder date', () => {
     expect(count({ due: null, recurring: chore({}) })).toBe(1)
     expect(count({ recurring: chore({ lastDoneAt: '2026-03-08T12:00:00Z' }) })).toBe(0)

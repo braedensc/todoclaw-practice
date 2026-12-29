@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import App from './App'
 import { localDateInTZ } from './lib/dates'
 import type { Task } from './types/task'
@@ -205,6 +205,22 @@ describe('browser tab title', () => {
     data.tasks = [...data.tasks, task('d')]
     rerender(<App />)
     expect(document.title).toBe('(4) TodoClaw')
+  })
+
+  it('drops a task from the number once its due time passes, with no change in the data', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(`${today}T08:59:00`))
+      data.tasks = [{ ...task('a'), due_time: '09:00:00' }]
+      render(<App />)
+      expect(document.title).toBe('(1) TodoClaw')
+      act(() => {
+        vi.advanceTimersByTime(2 * 60_000)
+      })
+      expect(document.title).toBe('TodoClaw')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('drops the number on sign out', () => {

@@ -14,7 +14,8 @@ export function DueTodayTitle() {
   const timeZone = useTimeZone()
   const { data: tasks } = useTasks()
   const { data: daily } = useDailyState(timeZone)
-  // A new day, or a chore's cadence running out, changes the count with no change in the data.
+  // A new day, a due time passing or a chore's cadence running out changes the count with no change
+  // in the data.
   useNow()
 
   // No number until both are loaded, so a task already ticked today is never counted.

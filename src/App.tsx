@@ -31,6 +31,7 @@ import { Thinking } from './components/Thinking'
 import { usePlanController } from './features/ai/use-plan-controller'
 import { useChatController } from './features/ai/use-chat-controller'
 import { useTimeZone } from './features/schedule/use-time-zone'
+import { DueTodayTitle } from './features/tasks/DueTodayTitle'
 import { ChatPanel } from './features/ai/ChatPanel'
 import { ChatRail } from './features/ai/ChatRail'
 import type { ChatView } from './features/ai/ChatConversation'
@@ -284,6 +285,7 @@ function AppShell() {
           : 'relative min-h-full w-full wide:min-h-screen'
       }
     >
+      <DueTodayTitle />
       <div
         // Page background — the gutters either side of the centered column, and any space below the
         // content. Pressing it closes the open desktop chat rail (ChatRail/useBackgroundDismiss);

@@ -1,0 +1,838 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Warm-paper base. Fonts are loaded via @fontsource in src/main.tsx; the families
+   themselves are declared as Tailwind tokens (tailwind.config.js → fontFamily).
+
+   Atmosphere (the "style mix" pass): the background is no longer a flat hex — four soft
+   radial washes echo the quadrant colors in their actual corners (schedule green top-left,
+   do-now terracotta top-right, someday grey bottom-left, errands olive bottom-right), and a
+   fine SVG-noise grain kills the vector-flatness. All layers ride a fixed body::before (below)
+   so the light stays put while the page scrolls. Decorative only — contrast of text on bg is unaffected
+   (every wash is ≤ 15% alpha over warm paper). Strengths were doubled from the original
+   ≤ 8.5% pass at the owner's request, and the short-lived time-of-day variant was dropped
+   for this one constant, grid-matching tint. */
+@layer base {
+  /* PALETTE VALUES (TOD-136). Every tailwind.config.js color is `rgb(var(--c-<name>) / α)`, so
+     each token here is a space-separated RGB triplet. :root is the warm-paper light set (the
+     exact pre-variable hex values); html.dark is the warm-charcoal set. src/lib/theme-tokens.test.ts
+     pins that both blocks define every token, and that the dark set is at least as contrasted as
+     light for every checked text/fill pair. Token meanings: docs/STYLE.md. */
+  :root {
+    --c-bg: 244 239 230; /* #f4efe6 */
+    --c-panel: 251 248 241; /* #fbf8f1 */
+    --c-card: 255 255 255; /* #fff */
+    --c-ink: 46 42 36; /* #2e2a24 */
+    /* muted pair darkened 2026-07-08 (mobile audit §6.1) from #7a7466 / #9a9080 to clear AA on
+       `panel` while keeping the two tiers visually distinct. */
+    --c-muted: 112 106 93; /* #706a5d */
+    --c-muted-light: 128 119 104; /* #807768 */
+    --c-muted-faint: 188 176 154; /* #bcb09a */
+    --c-on-ink: 255 255 255;
+    --c-on-accent: 255 255 255;
+    --c-scrim: 46 42 36; /* = light ink, so bg-scrim/40 matches the old bg-scrim/40 exactly */
+    --c-paper-fixed: 244 239 230; /* = light bg, and the SAME in dark: the install-mockup plate */
+    --c-border: 228 220 201; /* #e4dcc9 */
+    --c-border-strong: 221 212 192; /* #ddd4c0 */
+    --c-primary: 91 138 114; /* #5b8a72 */
+    --c-accent: 194 105 63; /* #c2693f */
+    --c-primary-deep: 57 96 76; /* #39604c — chat ✓ receipt text on a primary/10 wash */
+    --c-accent-deep: 138 74 41; /* #8a4a29 — chat ✕ receipt text on an accent/10 wash */
+    --c-danger: 179 57 47; /* #b3392f — AA for white text on the fill and the glyph on paper */
+    --c-puppy: 95 138 163; /* #5f8aa3 */
+    --c-quadrant-do-now: 191 94 42; /* #bf5e2a */
+    --c-quadrant-schedule: 61 122 95; /* #3d7a5f */
+    --c-quadrant-errands: 125 107 30; /* #7d6b1e */
+    --c-quadrant-someday: 133 124 110; /* #857c6e */
+    /* Board signal tables (TOD-138) — read by src/lib/visual-urgency.ts, recurring.ts,
+       quadrants.ts and features/grid/grid-constants.ts as inline `rgb(var(--c-…) / α)` styles.
+       Terracotta urgency = accent; recurring "ok" = primary. */
+    --c-urgency-gold: 184 134 42; /* #b8862a */
+    --c-urgency-olive: 138 120 40; /* #8a7828 */
+    --c-urgency-muted: 138 133 119; /* #8a8577 */
+    --c-tint-overdue: 255 241 232; /* #fff1e8 */
+    --c-tint-final-hours: 255 244 236; /* #fff4ec */
+    --c-tint-today: 255 247 240; /* #fff7f0 */
+    --c-tint-closing-in: 253 247 236; /* #fdf7ec */
+    --c-tint-this-week: 250 247 238; /* #faf7ee */
+    --c-stale: 50 118 205;
+    --c-tint-stale: 243 248 253; /* #f3f8fd */
+    --c-tint-stale-deep: 234 243 252; /* #eaf3fc */
+    --c-tint-stale-deepest: 224 237 251; /* #e0edfb */
+    --c-paused: 100 116 139;
+    --c-tint-paused: 231 235 242; /* #e7ebf2 */
+    --c-card-shadow: 0 0 0;
+    --c-quadrant-tint-schedule: 70 130 100;
+    --c-quadrant-tint-do-now: 205 110 50;
+    --c-quadrant-tint-someday: 130 120 105;
+    --c-quadrant-tint-errands: 170 148 50;
+    --c-gridline: 148 136 116;
+    --c-axis: 0 0 0;
+    --c-axis-label: 165 156 136; /* #a59c88 */
+    /* Shell (TOD-139): the error ⚠ on the inverted ink pill, and the Plan My Day pill's cast + ✦. */
+    --c-on-ink-accent: 194 105 63; /* = accent */
+    --c-plan-pill-end: 44 74 58; /* #2c4a3a */
+    --c-plan-spark: 232 196 122; /* #e8c47a */
+    /* Atmosphere wash strengths (body::before) — plain alphas, quieter on charcoal. */
+    --wash-top: 0.15;
+    --wash-bottom-left: 0.13;
+    --wash-bottom-right: 0.11;
+    /* Grid elevation (TOD-140): drop-shadow color (black in both modes — it is the alpha and the
+       rim below that change), and the composite shadows the grid/cluster components use as
+       `var(--shadow-*)` inline or via tailwind.config.js `boxShadow` (shadow-lift/-popover/-canvas).
+       Rings are ink, so on dark they turn into a light rim. The merge-target filter dims a card
+       on paper and brightens one on charcoal, where dimming barely shows. */
+    --c-shadow: 0 0 0;
+    --shadow-canvas: 0 1px 2px rgb(var(--c-ink) / 0.05), 0 16px 40px -18px rgb(var(--c-ink) / 0.28);
+    --shadow-popover: 0 8px 28px rgb(var(--c-shadow) / 0.18);
+    --shadow-lift: 0 10px 24px rgb(var(--c-shadow) / 0.28);
+    --shadow-lift-chip: 0 10px 22px rgb(var(--c-shadow) / 0.26), 0 0 0 2px rgb(var(--c-ink) / 0.25);
+    --shadow-bubble: 0 2px 8px rgb(var(--c-shadow) / 0.1);
+    --shadow-bubble-open: 0 6px 20px rgb(var(--c-shadow) / 0.18);
+    --shadow-merge: 0 8px 20px rgb(var(--c-shadow) / 0.3), 0 0 0 2px rgb(var(--c-ink) / 0.35);
+    --shadow-merge-bubble:
+      0 8px 22px rgb(var(--c-shadow) / 0.28), 0 0 0 2px rgb(var(--c-ink) / 0.3);
+    --merge-filter: brightness(0.96);
+    --merge-filter-bubble: brightness(0.97);
+  }
+  /* Warm charcoal. Surfaces step UP in lightness bg → panel → card (the light set's elevation
+     order); fills are lifted so dark `on-*` text clears them; the scrim stays black. */
+  html.dark {
+    --c-bg: 22 20 17;
+    --c-panel: 28 25 21;
+    --c-card: 34 31 26;
+    --c-ink: 246 241 232;
+    --c-muted: 188 178 161;
+    --c-muted-light: 160 150 134;
+    --c-muted-faint: 106 98 86;
+    --c-on-ink: 22 20 17;
+    --c-on-accent: 22 20 17;
+    --c-scrim: 0 0 0;
+    --c-paper-fixed: 244 239 230;
+    --c-border: 52 47 40;
+    --c-border-strong: 66 60 51;
+    --c-primary: 132 184 156;
+    --c-accent: 226 140 98;
+    --c-primary-deep: 168 210 186;
+    --c-accent-deep: 240 170 134;
+    --c-danger: 240 134 122;
+    --c-puppy: 136 178 202;
+    --c-quadrant-do-now: 226 138 92;
+    --c-quadrant-schedule: 118 180 150;
+    --c-quadrant-errands: 200 178 92;
+    --c-quadrant-someday: 176 166 150;
+    /* Hues lifted like the fills above. Card tints are the matching hue at low alpha over `card`
+       (pre-blended: overdue 22%, final-hours 18%, today 14%, closing-in 12%, this-week 9%; stale
+       10/15/20%; paused 18%), not the light pastels. The card shadow flips to a light rim. */
+    --c-urgency-gold: 222 172 80;
+    --c-urgency-olive: 184 172 92;
+    --c-urgency-muted: 168 162 148;
+    --c-tint-overdue: 76 55 42;
+    --c-tint-final-hours: 69 51 39;
+    --c-tint-today: 61 46 36;
+    --c-tint-closing-in: 57 48 32;
+    --c-tint-this-week: 47 44 32;
+    --c-stale: 110 165 235;
+    --c-tint-stale: 42 44 47;
+    --c-tint-stale-deep: 45 51 57;
+    --c-tint-stale-deepest: 49 58 68;
+    --c-paused: 150 164 184;
+    --c-tint-paused: 55 55 54;
+    --c-card-shadow: 255 244 228;
+    --c-quadrant-tint-schedule: 118 180 150;
+    --c-quadrant-tint-do-now: 226 138 92;
+    --c-quadrant-tint-someday: 176 166 150;
+    --c-quadrant-tint-errands: 200 178 92;
+    --c-gridline: 200 188 168;
+    --c-axis: 246 241 232;
+    --c-axis-label: 136 127 111;
+    --c-on-ink-accent: 168 82 44;
+    --c-plan-pill-end: 206 228 214;
+    --c-plan-spark: 150 106 24;
+    --wash-top: 0.08;
+    --wash-bottom-left: 0.07;
+    --wash-bottom-right: 0.06;
+    /* Black shadows vanish on charcoal, so each one deepens and the lifted/floating ones gain a
+       faint light rim (card-shadow); ink rings are already light here. */
+    --c-shadow: 0 0 0;
+    --shadow-canvas:
+      0 1px 2px rgb(var(--c-shadow) / 0.3), 0 16px 40px -18px rgb(var(--c-shadow) / 0.7);
+    --shadow-popover:
+      0 10px 32px rgb(var(--c-shadow) / 0.55), 0 0 0 1px rgb(var(--c-card-shadow) / 0.08);
+    --shadow-lift:
+      0 12px 28px rgb(var(--c-shadow) / 0.6), 0 0 0 1px rgb(var(--c-card-shadow) / 0.18);
+    --shadow-lift-chip: 0 10px 22px rgb(var(--c-shadow) / 0.6), 0 0 0 2px rgb(var(--c-ink) / 0.45);
+    --shadow-bubble: 0 2px 8px rgb(var(--c-shadow) / 0.45);
+    --shadow-bubble-open:
+      0 6px 20px rgb(var(--c-shadow) / 0.6), 0 0 0 1px rgb(var(--c-card-shadow) / 0.1);
+    --shadow-merge: 0 8px 20px rgb(var(--c-shadow) / 0.6), 0 0 0 2px rgb(var(--c-ink) / 0.7);
+    --shadow-merge-bubble:
+      0 8px 22px rgb(var(--c-shadow) / 0.6), 0 0 0 2px rgb(var(--c-ink) / 0.65);
+    --merge-filter: brightness(1.18);
+    --merge-filter-bubble: brightness(1.15);
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    /* Safe-area insets key on env() itself, NOT the 719px width query (ADR
+       2026-07-22-capability-keyed-insets-width-keyed-shell): env() resolves 0 wherever there is
+       no inset (every desktop browser), while the devices that DO have insets routinely land on
+       the desktop side of the breakpoint — a landscape iPhone is 874pt wide on the 16 Pro
+       (side-edge notch → left/right), and an iPad in standalone spans under the transparent
+       status bar at every width (→ top). Bottom is the exception: below the breakpoint the
+       bottom nav manages its own safe-area inset, so a body pad there would double it — the
+       desktop-side rule lives with the shell block below. */
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  /* The atmosphere washes live on a fixed pseudo-element, NOT background-attachment: fixed —
+     iOS Safari inconsistently demotes that to `scroll`, and the body's background positioning
+     area is displaced by its safe-area padding anyway (a bug report measured the washes missing
+     from part of the visible viewport). A fixed inset:0 layer anchors the corner washes to the
+     true screen corners; it paints above body's own bg-bg (negative z-index children sit over
+     the parent's background, under its content). The flat bg-bg stays on body so the canvas
+     (which propagates body's background) never flashes unpainted. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
+      radial-gradient(
+        58% 46% at 8% 0%,
+        rgb(var(--c-quadrant-schedule) / var(--wash-top)),
+        transparent 70%
+      ),
+      radial-gradient(
+        58% 46% at 94% 0%,
+        rgb(var(--c-quadrant-do-now) / var(--wash-top)),
+        transparent 70%
+      ),
+      radial-gradient(
+        52% 42% at 4% 100%,
+        rgb(var(--c-quadrant-someday) / var(--wash-bottom-left)),
+        transparent 70%
+      ),
+      radial-gradient(
+        52% 42% at 96% 100%,
+        rgb(var(--c-quadrant-errands) / var(--wash-bottom-right)),
+        transparent 70%
+      );
+  }
+}
+
+/* iOS standalone / mobile viewport (fix/standalone-viewport). On the MOBILE side of the layout
+   gate (narrow viewports + landscape phones — the compound query below) the PAGE never scrolls:
+   html/body are locked to the viewport height and the app becomes a flex column inside #root — a scrollable content region (App.tsx) plus the bottom nav pinned in
+   NORMAL FLOW as the column's last child. So the nav always sits flush to the column's bottom
+   edge on every device; the earlier `position: fixed; bottom: 0` bar could float a hair above the
+   true screen bottom on smaller iPhones (the layout-viewport bottom didn't line up), leaving an
+   unstyled gap — an in-flow flex child can't. Height is 100dvh (the DYNAMIC / currently-visible
+   viewport). 100svh (the SMALL viewport) was WRONG here and left a dead strip BELOW the nav on some
+   phones (the iPhone-16 bug): on a non-scrolling page mobile Safari parks its bottom URL bar in the
+   RETRACTED state, so the actually-visible viewport is the LARGE one — 100svh then sizes the column
+   shorter than what's on screen and the nav floats up above the true bottom. dvh is by definition
+   the height visible right now, so the column bottom == the screen bottom; and because the page
+   can't scroll (overflow:hidden) the bar never retracts/expands from scrolling, so dvh doesn't
+   fluctuate — it's stable AND correct IN THE BROWSER. body carries the safe-area TOP padding
+   unconditionally (@layer base above — iPads need it at desktop widths too), which on this
+   locked shell keeps content clear of the camera island while the body's atmosphere background —
+   propagated to the canvas — still paints the strip above it. The nav manages its own safe-area
+   BOTTOM inset; on the DESKTOP side of the breakpoint (no bottom nav, page scrolls normally) the
+   body instead pads the scroll end clear of the home indicator, below. overscroll-behavior is
+   global (all widths): page-level scroll chaining / pull-to-refresh gestures are never wanted.
+
+   STANDALONE (installed PWA) — `--app-h` below. NO static CSS unit is correct there, and neither
+   is raw visualViewport.height (measured on the iOS 26.5 iPhone 16 + 15 Pro Max sims,
+   fix/iphone16-bottom-bar-still-high): at COLD LAUNCH the window is full-bleed but the
+   layout+visual viewport is screen-minus-top-inset and TOP-anchored — a dead strip spans the
+   bottom 59px until the first DOM-mutating tap settles the viewport to full-bleed (it never
+   settles on its own). A dvh OR vv.height shell floats the nav 59px up in that state (#317's
+   original float, re-shipped by #328's pure-vv measure); a static `100lvh` shell paints flush
+   there (document overflow below the short viewport still paints) but OVERHANGS in the
+   bottom-anchored short state #328's session measured (the 15-Pro-Max "bottom bar too tiny"
+   bug), and leaves scrollable slack iOS pans on composer focus (the chat sheets re-anchor from
+   visualViewport top+height, so panning is survivable — but never free).
+   The fix: src/hooks/use-app-height.ts measures the live viewport (visualViewport.height,
+   ignoring keyboard-sized shrinks) into `--app-h`, RAISED to the measured 100lvh window height
+   when iOS-standalone && env(safe-area-inset-top) > 0 — env() is viewport-relative, so a
+   non-zero top inset proves the viewport is pinned to the window TOP and the shell must reach
+   the window bottom. In a browser tab env-top == 0 and visualViewport.height == dvh, so the
+   measured value only ever matches the (correct) dvh path — the fallback below is also the
+   pre-JS first-paint value. */
+html,
+body {
+  overscroll-behavior: none;
+}
+/* THE LAYOUT GATE, CSS form. Phones stay MOBILE in both orientations (ADR
+   2026-07-23-phones-stay-mobile-in-landscape): the second leg catches coarse-pointer viewports
+   that are SHAPED like a landscape phone (aspect ≥ 8/5) and NARROW enough to not be an iPad
+   (≤ 1023px — landscape iPads are ≥ 1133pt wide). Deliberately aspect+width, never height:
+   the iOS keyboard shrinks the layout viewport in installed PWAs, so a height leg would flip
+   the whole shell mid-typing on an iPad (see LANDSCAPE_PHONE_MAX_WIDTH's derivation).
+   Lockstep with MOBILE_MEDIA_QUERY in src/hooks/use-is-mobile.ts and with tailwind.config.js's
+   `wide` screen (its complement). */
+@media (max-width: 719px), ((pointer: coarse) and (min-aspect-ratio: 8/5) and (max-width: 1023px)) {
+  html,
+  body {
+    height: 100dvh; /* first paint + no-JS fallback (correct in a tab; see note above) */
+    height: var(--app-h, 100dvh); /* measured live viewport once useAppHeight runs */
+    overflow: hidden;
+  }
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+}
+/* Desktop-side layouts (iPads included) scroll the page normally, so the last content row can
+   end under the home indicator; pad the scroll end clear of it. Scoped to the gate's COMPLEMENT
+   (same four-query spelling as tailwind's `wide` — ¬(coarse ∧ ar≥8/5 ∧ w≤1023) ≡ fine ∨ none ∨
+   ar<8/5 ∨ w≥1024) so the mobile shell, where the bottom nav owns this inset, never double-pads.
+   The ar<8/5 leg is spelled max-aspect-ratio: 1599/1000 — a hairline GAP at aspect ∈
+   (1.599, 1.6) beats an overlap where both shells' styles apply at exactly 8/5. */
+@media (min-width: 720px) and (pointer: fine),
+  (min-width: 720px) and (pointer: none),
+  (min-width: 1024px),
+  (min-width: 720px) and (max-aspect-ratio: 1599/1000) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Touch form ergonomics (feat/mobile-ergonomics, audit §3.1):
+   iOS Safari auto-zooms the page when a focused control's font-size is under 16px, and almost
+   every input in the app is text-sm (14px) — so on phones every field focus triggered a zoom the
+   user had to pinch back out of. Force all text-entry controls to 16px on any touch-primary
+   device: `(pointer: coarse)` is the capability leg (iPads live on the DESKTOP side of the
+   layout gate but still zoom/touch), and the width leg keeps narrow desktop windows and
+   phone-viewport test harnesses rendering exactly like phones.
+   !important is deliberate: it must beat the Tailwind text-sm/text-xs utility on the element
+   (higher specificity than these element selectors). Fine-pointer desktop keeps its denser
+   14px type. */
+@media (max-width: 719px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* The urgency/importance sliders are the primary prioritization control on a phone; a native
+     range's ~16px-tall hit area is far below the 44px touch guideline. Padding the element (not
+     the track) grows the touchable strip without changing the rendered track/thumb. */
+  input[type='range'] {
+    padding-block: 12px;
+  }
+}
+
+/* iPad hybrid (workshop PR 4): the card action bar's controls are desktop-dense (the ⋯/× are
+   ~18px), far under the 44pt touch guideline — on coarse pointers, grow each an INVISIBLE tap
+   halo (the TouchGridChip trick) without changing the rendered card. Neighboring halos clip at
+   their midpoints; still far better than 18px. Coarse-only so fine-pointer click precision is
+   untouched. */
+@media (pointer: coarse) {
+  [data-card-actions] button {
+    position: relative;
+  }
+  [data-card-actions] button::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+}
+
+/* Native ranges (expanded-row sliders) rendered browser-default blue inside the warm palette —
+   accent-color brings the thumb/track into the family everywhere (audit §7.2). Checkboxes
+   already set accent-primary per-element. */
+input[type='range'] {
+  accent-color: theme('colors.primary');
+}
+
+/* Keyboard-focus visibility (audit §6.2): most controls relied on the UA default ring, which the
+   warm palette can swallow. :where() keeps specificity at zero so any component that styles its
+   own focus (focus-visible:ring-*, focus:outline-none + border treatments) still wins. */
+:where(a, button, input, select, textarea, summary, [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid theme('colors.primary');
+  outline-offset: 2px;
+}
+
+/* TodoClaw's blink (components/TodoClawPeek) — a quick scaleY squish of the eye groups every
+   few seconds. The -alt clock runs a different period + phase so when two pups share the screen
+   (wordmark + the grid-edge peeker) they never blink in sync. Reduced-motion stops it; the eyes
+   just stay open. */
+.tc-eye-blink,
+.tc-eye-blink-alt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tc-blink 6.5s infinite;
+}
+.tc-eye-blink-alt {
+  animation-duration: 7.4s;
+  animation-delay: 2.3s;
+}
+@keyframes tc-blink {
+  0%,
+  93.5%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-eye-blink,
+  .tc-eye-blink-alt {
+    animation: none;
+  }
+}
+
+/* Visual-urgency pulses for cards / cluster bubbles. Applied inline via
+   urgencyGlowStyle().animation; the keyframes must be global. Values mirror the amplified
+   2026-07-08 workshop ladder in src/lib/visual-urgency.ts (the 0%/100% frames = that tier's
+   static ring, so the pulse breathes DOWN from it and reduced-motion freezes it at full).
+   The ring color is terracotta (accent); the base layer is BASE_CARD_SHADOW (card-shadow). */
+@keyframes urgency-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 7px rgb(var(--c-card-shadow) / 0.08),
+      0 0 0 4px rgb(var(--c-accent) / 1),
+      0 0 32px 12px rgb(var(--c-accent) / 0.6);
+  }
+  50% {
+    box-shadow:
+      0 2px 7px rgb(var(--c-card-shadow) / 0.08),
+      0 0 0 3px rgb(var(--c-accent) / 0.7),
+      0 0 20px 7px rgb(var(--c-accent) / 0.34);
+  }
+}
+
+/* The gentler final-hours pulse (a timed task within 2h of its due instant). */
+@keyframes urgency-pulse-soft {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 7px rgb(var(--c-card-shadow) / 0.08),
+      0 0 0 3px rgb(var(--c-accent) / 0.92),
+      0 0 26px 10px rgb(var(--c-accent) / 0.5);
+  }
+  50% {
+    box-shadow:
+      0 2px 7px rgb(var(--c-card-shadow) / 0.08),
+      0 0 0 2px rgb(var(--c-accent) / 0.62),
+      0 0 16px 5px rgb(var(--c-accent) / 0.28);
+  }
+}
+
+/* Accessibility: keep the (static) overdue ring but stop the pulsing for users who ask for
+   reduced motion. Targets any element whose inline style references the keyframe. */
+@media (prefers-reduced-motion: reduce) {
+  [style*='urgency-pulse'] {
+    animation: none !important;
+  }
+}
+
+/* Done paw stamp (GridSurface) — one ink print that blooms and fades where a card was just
+   marked done, ~900ms, then the element is removed. The translate keeps it centered on the
+   card's stored x/y (the keyframe owns the whole transform). GridSurface also skips creating
+   stamps under reduced motion; the media rule is belt-and-braces. */
+.tc-paw-stamp {
+  opacity: 0;
+  animation: tc-stamp 900ms ease-out forwards;
+}
+@keyframes tc-stamp {
+  from {
+    opacity: 0.38;
+    transform: translate(-50%, -50%) scale(0.85) rotate(-14deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18) rotate(-14deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-paw-stamp {
+    display: none;
+  }
+}
+
+/* One-shot pop for the BabyClaw inline "what just happened" chip (TaskInputWidget). Applied via
+   inline `style.animation` so no Tailwind keyframe config is needed; kept short + subtle. */
+@keyframes babyclaw-flash {
+  from {
+    opacity: 0;
+    transform: translateY(1px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*='babyclaw-flash'] {
+    animation: none !important;
+  }
+}
+
+/* BabyClaw "waiting on your reply" frame (TaskInputWidget) — while a question or confirmation is
+   stopped on the user, the whole Task Manager widget shifts to the attention terracotta and
+   breathes so the state is unmissable. Class-based so reduced motion can hold a static ring. */
+.babyclaw-waiting-frame {
+  border-color: rgb(var(--c-accent) / 0.55);
+  animation: babyclaw-waiting-pulse 2.4s ease-in-out infinite;
+}
+@keyframes babyclaw-waiting-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(var(--c-accent) / 0.14),
+      0 2px 10px -4px rgb(var(--c-accent) / 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgb(var(--c-accent) / 0.22),
+      0 4px 16px -4px rgb(var(--c-accent) / 0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .babyclaw-waiting-frame {
+    animation: none;
+    box-shadow: 0 0 0 2px rgb(var(--c-accent) / 0.2);
+  }
+}
+
+/* BabyClaw chat "sniffing that out…" typing indicator (ChatConversation) — three paw-pad dots that
+   bounce in sequence. Applied via Tailwind's motion-safe:animate-[pawpad_...] so reduced-motion
+   parks them still (no keyframe runs); the dots then just sit quietly. */
+@keyframes pawpad {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-3px);
+  }
+}
+
+/* Bottom sheet (src/components/BottomSheet.tsx) — a modal sheet that slides up from the bottom edge
+   over a fading scrim, the mobile surface for the Move-to-quadrant / Add / task-detail flows.
+   Class-based (like the thinking affordance) so reduced-motion can neutralize both the slide and
+   the fade — the sheet then just appears, no motion. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bottom-sheet-panel {
+  animation: sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  /* Spring-back after a swipe-down that didn't cross the dismiss threshold: the panel's inline
+     translateY resets to 0 and this eases it home. Disabled mid-drag (below) so it tracks the
+     finger 1:1 — see use-swipe-dismiss.ts. */
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.bottom-sheet-panel[data-dragging='true'] {
+  transition: none;
+}
+.bottom-sheet-scrim {
+  animation: sheet-scrim-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet-panel,
+  .bottom-sheet-scrim {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Animated "thinking" affordance (src/components/Thinking.tsx) — a gently pulsing ✦ sparkle and a
+   cycling three-dot ellipsis, shown while an AI call is in flight (Plan My Day pending button +
+   BabyClaw "Working…" status). CSS-only so reduced-motion can neutralize it below: the sparkle and
+   all three dots then render static + fully opaque. */
+@keyframes thinking-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+.thinking-sparkle {
+  display: inline-block;
+  animation: thinking-pulse 1.1s ease-in-out infinite;
+}
+@keyframes thinking-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.thinking-dots {
+  letter-spacing: 0.08em;
+}
+.thinking-dots span {
+  animation: thinking-dot 1.2s ease-in-out infinite;
+}
+.thinking-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.thinking-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-sparkle {
+    animation: none;
+  }
+  .thinking-dots span {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Paw-print footstep trail (src/components/Thinking.tsx PawSteps) — BabyClaw's own "Working…"
+   status line only. Reuses the thinking-dot fade/stagger so the timing matches AnimatedDots. */
+.paw-steps {
+  display: inline-flex;
+  gap: 1px;
+  font-size: 0.7em;
+}
+.paw-steps span {
+  animation: thinking-dot 1.2s ease-in-out infinite;
+}
+.paw-steps span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.paw-steps span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paw-steps span {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Merge preview (net-new; EisenClaw had none). While a card is dragged to a spot where releasing
+   would cluster it (the SAME seed-based predicate the drop runs — see useGrid `updateMergeTarget`),
+   every task it would merge with is flagged `data-merge-target` from the per-frame drag handler (a
+   plain DOM attribute — no React re-render): a standalone under-card, and/or the cluster BUBBLE a
+   folded task is drawn inside. The flagged element's transform/box-shadow are set inline, so these
+   must win with !important. Kept deliberately subtle. The shadow and filter are --shadow-merge* /
+   --merge-filter* (palette blocks above): on charcoal the target brightens and its ink ring is light.
+
+   CARD variant — scoped away from the bubble wrapper (which gets its own rule below): the flagged
+   element IS the visible card, so grow + shadow + brightness all land on it. */
+[data-merge-target]:not([data-testid='cluster-bubble']) {
+  transform: translate(-50%, -50%) scale(1.08) !important;
+  box-shadow: var(--shadow-merge) !important;
+  filter: var(--merge-filter);
+  z-index: 20;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+/* CLUSTER BUBBLE variant. The flagged node is the positioned WRAPPER, which already carries
+   `translate(-50%, -50%)`, so the same `scale(1.08)` grow works here too. But the visible circle
+   is the inner <button>, so the merge shadow/brightness (tuned for the round bubble, not a card)
+   go there. */
+[data-testid='cluster-bubble'][data-merge-target] {
+  transform: translate(-50%, -50%) scale(1.08) !important;
+  z-index: 20 !important;
+  transition: transform 120ms ease;
+}
+[data-testid='cluster-bubble'][data-merge-target] > button {
+  box-shadow: var(--shadow-merge-bubble) !important;
+  filter: var(--merge-filter-bubble);
+  transition: box-shadow 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-merge-target],
+  [data-testid='cluster-bubble'][data-merge-target] > button {
+    transition: none;
+  }
+}
+
+/* Sign-in mascot (features/auth/AuthMascot) — the pup peeking over the sign-in card. His
+   pupils track the cursor (inline transforms set by the component); when a password field
+   has focus the component adds .shy and his paws swing up over his eyes with a small
+   overshoot. Reduced-motion: paws still cover the eyes (privacy gag intact), just without
+   the animated travel; the component skips cursor-tracking entirely. */
+.auth-mascot .paw {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* Percentages of each paw's own fill-box (transform-box above), NOT px: CSS px in SVG
+   transforms are ambiguous across engines (user units vs device px), which left the paws
+   hanging mid-muzzle in Chromium. The paw box is 10×~12.4 user units and each eye center
+   sits ~5u inward / ~16u up from the paw center, so 50% / -117% lands the pad on the eye
+   at every rendered size. */
+.auth-mascot.shy .paw-l {
+  transform: translate(50%, -117%) rotate(-8deg);
+}
+.auth-mascot.shy .paw-r {
+  transform: translate(-50%, -117%) rotate(8deg);
+}
+.auth-mascot g[data-pupil] {
+  transition: transform 0.09s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-mascot .paw,
+  .auth-mascot g[data-pupil] {
+    transition: none;
+  }
+}
+
+/* Header wordmark pup, ambient personality (components/TodoClawPeek with `playful`). Three
+   subtle background motions, each on its own long, offset, prime-ish period so they drift apart
+   and rarely pile up — the peekaboo is the only "big" one, the ear flick + tongue blep are small
+   enough that an occasional coincidence reads as liveliness, not noise. Every block ends with a
+   reduced-motion guard that parks the pup in his resting pose. */
+
+/* 1. Peekaboo — every so often he swings his paws up off the ledge to cover his eyes, then drops
+   them back, the same pad-on-eye gag the sign-in mascot does on password focus but on a slow
+   ambient timer like the blink. A longer, offset period (14s vs the 6.5s blink) so a cover never
+   lands on a blink. Translate percentages are of each paw's own fill-box — same math as
+   .auth-mascot.shy (see that note above for why % not px). Reduced-motion: paws stay hooked. */
+.tc-paw {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tc-paw-l {
+  animation: tc-peekaboo-l 14s ease-in-out infinite;
+}
+.tc-paw-r {
+  animation: tc-peekaboo-r 14s ease-in-out infinite;
+}
+@keyframes tc-peekaboo-l {
+  0%,
+  80%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  87%,
+  95% {
+    transform: translate(50%, -117%) rotate(-8deg);
+  }
+}
+@keyframes tc-peekaboo-r {
+  0%,
+  80%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  87%,
+  95% {
+    transform: translate(-50%, -117%) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-paw-l,
+  .tc-paw-r {
+    animation: none;
+  }
+}
+
+/* 2. Ear flick — one ear twitches, then a while later the other, like a dog shrugging off a fly.
+   Each ear pivots at its own head attachment (top-inner corner of its fill-box: right-top for the
+   left ear, left-top for the right) so the tip swings a few degrees while the ear stays joined to
+   the head — a center pivot would peel it off. Different periods (8.5s / 10s) keep the two from
+   ever locking into a synchronized wiggle. Reduced-motion: ears sit still. */
+.tc-ear {
+  transform-box: fill-box;
+}
+.tc-ear-l {
+  transform-origin: right top;
+  animation: tc-ear-flick-l 8.5s ease-in-out infinite;
+}
+.tc-ear-r {
+  transform-origin: left top;
+  animation: tc-ear-flick-r 10s ease-in-out infinite;
+}
+@keyframes tc-ear-flick-l {
+  0%,
+  28%,
+  46%,
+  100% {
+    transform: rotate(0deg);
+  }
+  34% {
+    transform: rotate(8deg);
+  }
+  40% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes tc-ear-flick-r {
+  0%,
+  52%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  58% {
+    transform: rotate(-8deg);
+  }
+  64% {
+    transform: rotate(-3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-ear-l,
+  .tc-ear-r {
+    animation: none;
+  }
+}
+
+/* 3. Tongue blep — the little pink tongue (drawn tucked behind the nose) unrolls downward for a
+   beat now and then. It scales from its top edge (the mouth line) so it grows out from under the
+   nose rather than popping in whole. Its resting/default state is scaleY(0) — hidden — which is
+   exactly where reduced-motion parks it once the animation is off, so no tongue is left sticking
+   out for those users. An 11s period, offset from everything else. */
+.tc-tongue {
+  transform-box: fill-box;
+  transform-origin: center top;
+  transform: scaleY(0);
+  animation: tc-blep 11s ease-in-out infinite;
+}
+@keyframes tc-blep {
+  0%,
+  62%,
+  76%,
+  100% {
+    transform: scaleY(0);
+  }
+  67%,
+  72% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-tongue {
+    animation: none;
+  }
+}

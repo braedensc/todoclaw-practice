@@ -31,6 +31,7 @@ import { Thinking } from './components/Thinking'
 import { usePlanController } from './features/ai/use-plan-controller'
 import { useChatController } from './features/ai/use-chat-controller'
 import { useTimeZone } from './features/schedule/use-time-zone'
+import { DueTodayTitle } from './features/tasks/DueTodayTitle'
 import { ChatPanel } from './features/ai/ChatPanel'
 import { ChatRail } from './features/ai/ChatRail'
 import type { ChatView } from './features/ai/ChatConversation'
@@ -930,6 +931,8 @@ export default function App() {
           // AppShell owns the full-width layout (its own centered column + the chat push-drawer).
           <ErrorBoundary>
             <AppShell />
+            {/* How much is due today, in the browser tab's name. Signed-in only. */}
+            <DueTodayTitle />
           </ErrorBoundary>
         ) : (
           // The mascot's front door (style mix, login pass): centered masthead wordmark — no

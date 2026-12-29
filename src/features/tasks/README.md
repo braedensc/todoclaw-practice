@@ -17,6 +17,10 @@ transport. (Task UI now lives in the per-view feature folders — `grid`, `list`
     grants no `DELETE` and defines no `DELETE` policy, so a hard delete from the client is
     structurally impossible — the strongest guard against accidental loss.
 
+- **`DueTodayTitle.tsx`** — renders nothing; puts the number of open tasks due today in front
+  of the browser tab's name while signed in. What counts is `countDueToday`
+  (`src/lib/due-today.ts`).
+
 ## Out of scope here (later stages)
 
 - Grid placement UI, quadrants, clustering, list-view sliders — later Stage 3 PRs.

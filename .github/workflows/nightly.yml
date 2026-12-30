@@ -1,0 +1,42 @@
+name: nightly
+
+on:
+  schedule:
+    # half past one, after even Sal has sent theirs
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "market day, YYYY-MM-DD (empty: yesterday)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+
+jobs:
+  tally:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: run tally
+        env:
+          TALLY_RATES_KEY: ${{ secrets.TALLY_RATES_KEY }}
+          TALLY_NOTIFY_URL: ${{ secrets.TALLY_NOTIFY_URL }}
+          TALLY_NOTIFY_TOKEN: ${{ secrets.TALLY_NOTIFY_TOKEN }}
+          DAY: ${{ inputs.date }}
+        run: python -m tally run ${DAY:+--date "$DAY"}
+      - name: keep the results
+        run: |
+          git config user.name "tally"
+          git config user.email "tally@stalls.example"
+          git add data reports
+          git diff --cached --quiet || git commit -m "nightly numbers"
+          git push

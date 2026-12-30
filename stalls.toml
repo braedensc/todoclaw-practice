@@ -1,0 +1,56 @@
+# One table per stall. The table name is also the folder name in inbox/.
+#
+# amount_is: "total" if the amount column is what the customer paid,
+#            "unit" if it is the price of one piece.
+
+[bread]
+name = "Crumbwell Bakes"
+owner = "Bruno Crumbwell"
+currency = "EUR"
+delimiter = ","
+date_format = "%Y-%m-%d"
+decimal = "."
+amount_is = "total"
+date_column = "date"
+item_column = "item"
+qty_column = "qty"
+amount_column = "total"
+
+[honey]
+name = "Honeycombe Imkerei"
+owner = "Hetty Honeycombe"
+currency = "CHF"
+delimiter = ";"
+date_format = "%d.%m.%Y"
+decimal = ","
+amount_is = "total"
+date_column = "Datum"
+item_column = "Was"
+qty_column = "Stück"
+amount_column = "Betrag"
+
+[pottery]
+name = "Clayfoot Pots"
+owner = "Pia Clayfoot"
+currency = "GBP"
+delimiter = ","
+date_format = "%b %d %Y"
+decimal = "."
+amount_is = "unit"
+date_column = "Sold on"
+item_column = "Description"
+qty_column = "Count"
+amount_column = "Price"
+
+[wool]
+name = "Woolridge Yarn & Socks"
+owner = "Sal Woolridge"
+currency = "SEK"
+delimiter = "\t"
+date_format = "%d/%m/%y"
+decimal = ","
+amount_is = "total"
+date_column = "when"
+item_column = "what"
+qty_column = "how_many"
+amount_column = "paid"

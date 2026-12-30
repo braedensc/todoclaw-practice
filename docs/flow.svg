@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="120" font-family="sans-serif" font-size="14">
+  <g fill="none" stroke="#555">
+    <rect x="10" y="40" width="110" height="40" rx="6"/>
+    <rect x="180" y="40" width="110" height="40" rx="6"/>
+    <rect x="350" y="40" width="110" height="40" rx="6"/>
+    <rect x="520" y="40" width="110" height="40" rx="6"/>
+    <path d="M120 60h60M290 60h60M460 60h60"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="65" y="65">inbox/</text>
+    <text x="235" y="65">tally.db</text>
+    <text x="405" y="65">report</text>
+    <text x="575" y="65">group chat</text>
+  </g>
+</svg>

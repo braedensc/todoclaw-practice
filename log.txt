@@ -1,0 +1,659 @@
+What the player did, and what stood on the screen after it. Places are left, top, width and height.
+
+1. Open the app
+   text "My bag" at 16,78 115x40
+   text "0 of 3 packed" at 16,132 108x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+2. Press Toothbrush
+   text "My bag" at 16,78 115x40
+   text "1 of 3 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+3. Press Passport
+   text "My bag" at 16,78 115x40
+   text "2 of 3 packed" at 16,132 107x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+4. Press Passport once more
+   text "My bag" at 16,78 115x40
+   text "1 of 3 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+5. Write "  Sun hat " and press Add
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   text "Sun hat" at 32,404 102x20
+   button "Emoji" at 8,805 68x68
+   button "Dictate" at 325,805 68x68
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,501 79x20
+   button "shift" at 2,698 52x54
+   button "return" at 302,752 100x54
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   button "Sun hat, not packed" at 32,404 102x20
+   button "Remove Sun hat" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+6. Press Add with nothing in the field
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Write a name first." at 16,215 138x20
+   text "Only what is missing" at 16,255 155x20
+   text "Toothbrush" at 32,306 131x20
+   text "Charger" at 32,350 105x20
+   text "Passport" at 32,394 111x20
+   text "Sun hat" at 32,438 102x20
+   button "Emoji" at 8,805 68x68
+   button "Dictate" at 325,805 68x68
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,501 79x20
+   button "shift" at 2,698 52x54
+   button "return" at 302,752 100x54
+   button "Toothbrush, packed" at 32,306 131x20
+   button "Remove Toothbrush" at 308,306 61x20
+   button "Charger, not packed" at 32,350 105x20
+   button "Remove Charger" at 308,350 61x20
+   button "Passport, not packed" at 32,394 111x20
+   button "Remove Passport" at 308,394 61x20
+   button "Sun hat, not packed" at 32,438 102x20
+   button "Remove Sun hat" at 308,438 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,249 370x30
+
+7. Write "charger", which is there, and press Add
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "charger is in the list already." at 16,215 211x20
+   text "Only what is missing" at 16,255 155x20
+   text "Toothbrush" at 32,306 131x20
+   text "Charger" at 32,350 105x20
+   text "Passport" at 32,394 111x20
+   text "Sun hat" at 32,438 102x20
+   button "Emoji" at 8,805 68x68
+   button "Dictate" at 325,805 68x68
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,501 79x20
+   button "shift" at 2,698 52x54
+   button "return" at 302,752 100x54
+   button "Toothbrush, packed" at 32,306 131x20
+   button "Remove Toothbrush" at 308,306 61x20
+   button "Charger, not packed" at 32,350 105x20
+   button "Remove Charger" at 308,350 61x20
+   button "Passport, not packed" at 32,394 111x20
+   button "Remove Passport" at 308,394 61x20
+   button "Sun hat, not packed" at 32,438 102x20
+   button "Remove Sun hat" at 308,438 61x20
+   field "" = "charger" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,249 370x30
+
+8. Take that word out, write "Book" and press the return key
+   text "My bag" at 16,78 115x40
+   text "1 of 5 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   text "Sun hat" at 32,404 102x20
+   text "Book" at 32,448 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   button "Sun hat, not packed" at 32,404 102x20
+   button "Remove Sun hat" at 308,404 61x20
+   button "Book, not packed" at 32,448 83x20
+   button "Remove Book" at 308,448 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+9. Turn on "Only what is missing"
+   text "My bag" at 16,78 115x40
+   text "1 of 5 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   text "Passport" at 32,316 111x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, not packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   button "Passport, not packed" at 32,316 111x20
+   button "Remove Passport" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "1" at 16,215 370x31
+
+10. Press Charger, which is missing
+   text "My bag" at 16,78 115x40
+   text "2 of 5 packed" at 16,132 107x20
+   text "Only what is missing" at 16,220 155x20
+   text "Passport" at 32,272 111x20
+   text "Sun hat" at 32,316 102x20
+   text "Book" at 32,360 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Passport, not packed" at 32,272 111x20
+   button "Remove Passport" at 308,272 61x20
+   button "Sun hat, not packed" at 32,316 102x20
+   button "Remove Sun hat" at 308,316 61x20
+   button "Book, not packed" at 32,360 83x20
+   button "Remove Book" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "1" at 16,215 370x31
+
+11. Turn "Only what is missing" off
+   text "My bag" at 16,78 115x40
+   text "2 of 5 packed" at 16,132 107x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Passport" at 32,360 111x20
+   text "Sun hat" at 32,404 102x20
+   text "Book" at 32,448 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Passport, not packed" at 32,360 111x20
+   button "Remove Passport" at 308,360 61x20
+   button "Sun hat, not packed" at 32,404 102x20
+   button "Remove Sun hat" at 308,404 61x20
+   button "Book, not packed" at 32,448 83x20
+   button "Remove Book" at 308,448 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+12. Press Remove at Passport
+   text "My bag" at 16,78 115x40
+   text "2 of 4 packed" at 16,132 108x20
+   text "Removed Passport." at 16,174 147x20
+   text "Only what is missing" at 16,269 155x20
+   text "Toothbrush" at 32,320 131x20
+   text "Charger" at 32,364 105x20
+   text "Sun hat" at 32,408 102x20
+   text "Book" at 32,452 83x20
+   button "Put it back" at 171,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,320 131x20
+   button "Remove Toothbrush" at 308,320 61x20
+   button "Charger, packed" at 32,364 105x20
+   button "Remove Charger" at 308,364 61x20
+   button "Sun hat, not packed" at 32,408 102x20
+   button "Remove Sun hat" at 308,408 61x20
+   button "Book, not packed" at 32,452 83x20
+   button "Remove Book" at 308,452 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,263 370x31
+
+13. Close the app and open it again
+   text "My bag" at 16,78 115x40
+   text "2 of 4 packed" at 16,132 108x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+14. Press Unpack all
+   text "My bag" at 16,78 115x40
+   text "0 of 4 packed" at 16,132 108x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, not packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+15. Press Charger
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+16. Press Remove at Charger, which is packed
+   text "My bag" at 16,78 115x40
+   text "0 of 3 packed" at 16,132 108x20
+   text "Removed Charger." at 16,174 140x20
+   text "Only what is missing" at 16,269 155x20
+   text "Toothbrush" at 32,320 131x20
+   text "Sun hat" at 32,364 102x20
+   text "Book" at 32,408 83x20
+   button "Put it back" at 164,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Toothbrush, not packed" at 32,320 131x20
+   button "Remove Toothbrush" at 308,320 61x20
+   button "Sun hat, not packed" at 32,364 102x20
+   button "Remove Sun hat" at 308,364 61x20
+   button "Book, not packed" at 32,408 83x20
+   button "Remove Book" at 308,408 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,263 370x31
+
+17. Press "Put it back"
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+18. Turn on "Only what is missing"
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Sun hat" at 32,316 102x20
+   text "Book" at 32,360 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Sun hat, not packed" at 32,316 102x20
+   button "Remove Sun hat" at 308,316 61x20
+   button "Book, not packed" at 32,360 83x20
+   button "Remove Book" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "1" at 16,215 370x31
+
+19. Press Remove at Sun hat
+   text "My bag" at 16,78 115x40
+   text "1 of 3 packed" at 16,132 105x20
+   text "Removed Sun hat." at 16,174 138x20
+   text "Only what is missing" at 16,269 155x20
+   text "Toothbrush" at 32,320 131x20
+   text "Book" at 32,364 83x20
+   button "Put it back" at 162,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,320 131x20
+   button "Remove Toothbrush" at 308,320 61x20
+   button "Book, not packed" at 32,364 83x20
+   button "Remove Book" at 308,364 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "1" at 16,263 370x31
+
+20. Press "Put it back"
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Sun hat" at 32,316 102x20
+   text "Book" at 32,360 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Sun hat, not packed" at 32,316 102x20
+   button "Remove Sun hat" at 308,316 61x20
+   button "Book, not packed" at 32,360 83x20
+   button "Remove Book" at 308,360 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "1" at 16,215 370x31
+
+21. Turn "Only what is missing" off
+   text "My bag" at 16,78 115x40
+   text "1 of 4 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Toothbrush" at 32,272 131x20
+   text "Charger" at 32,316 105x20
+   text "Sun hat" at 32,360 102x20
+   text "Book" at 32,404 83x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,272 131x20
+   button "Remove Toothbrush" at 308,272 61x20
+   button "Charger, packed" at 32,316 105x20
+   button "Remove Charger" at 308,316 61x20
+   button "Sun hat, not packed" at 32,360 102x20
+   button "Remove Sun hat" at 308,360 61x20
+   button "Book, not packed" at 32,404 83x20
+   button "Remove Book" at 308,404 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+22. Press Remove at Book
+   text "My bag" at 16,78 115x40
+   text "1 of 3 packed" at 16,132 105x20
+   text "Removed Book." at 16,174 119x20
+   text "Only what is missing" at 16,269 155x20
+   text "Toothbrush" at 32,320 131x20
+   text "Charger" at 32,364 105x20
+   text "Sun hat" at 32,408 102x20
+   button "Put it back" at 143,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Toothbrush, not packed" at 32,320 131x20
+   button "Remove Toothbrush" at 308,320 61x20
+   button "Charger, packed" at 32,364 105x20
+   button "Remove Charger" at 308,364 61x20
+   button "Sun hat, not packed" at 32,408 102x20
+   button "Remove Sun hat" at 308,408 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,263 370x31
+
+23. Press Remove at Toothbrush
+   text "My bag" at 16,78 115x40
+   text "1 of 2 packed" at 16,132 105x20
+   text "Removed Toothbrush." at 16,174 167x20
+   text "Only what is missing" at 16,269 155x20
+   text "Charger" at 32,320 105x20
+   text "Sun hat" at 32,364 102x20
+   button "Put it back" at 191,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,320 105x20
+   button "Remove Charger" at 308,320 61x20
+   button "Sun hat, not packed" at 32,364 102x20
+   button "Remove Sun hat" at 308,364 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,263 370x31
+
+24. Press Add with nothing in the field
+   text "My bag" at 16,78 115x40
+   text "1 of 2 packed" at 16,132 105x20
+   text "Removed Toothbrush." at 16,174 167x20
+   text "Write a name first." at 16,263 138x20
+   text "Only what is missing" at 16,303 155x20
+   text "Charger" at 32,355 105x20
+   text "Sun hat" at 32,399 102x20
+   button "Put it back" at 191,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,355 105x20
+   button "Remove Charger" at 308,355 61x20
+   button "Sun hat, not packed" at 32,399 102x20
+   button "Remove Sun hat" at 308,399 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,298 370x31
+
+25. Press Sun hat, which packs it
+   text "My bag" at 16,78 115x40
+   text "2 of 2 packed" at 16,132 107x20
+   text "Write a name first." at 16,215 138x20
+   text "Only what is missing" at 16,255 155x20
+   text "Charger" at 32,306 105x20
+   text "Sun hat" at 32,350 102x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,306 105x20
+   button "Remove Charger" at 308,306 61x20
+   button "Sun hat, packed" at 32,350 102x20
+   button "Remove Sun hat" at 308,350 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,249 370x30
+
+26. Press Remove at Sun hat
+   text "My bag" at 16,78 115x40
+   text "1 of 1 packed" at 16,132 102x20
+   text "Removed Sun hat." at 16,174 138x20
+   text "Write a name first." at 16,263 138x20
+   text "Only what is missing" at 16,303 155x20
+   text "Charger" at 32,355 105x20
+   button "Put it back" at 162,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,355 105x20
+   button "Remove Charger" at 308,355 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,298 370x31
+
+27. Press Charger, which unpacks it
+   text "My bag" at 16,78 115x40
+   text "0 of 1 packed" at 16,132 105x20
+   text "Write a name first." at 16,215 138x20
+   text "Only what is missing" at 16,255 155x20
+   text "Charger" at 32,306 105x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,306 105x20
+   button "Remove Charger" at 308,306 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,249 370x30
+
+28. Press Remove at Charger, the last thing
+   text "My bag" at 16,78 115x40
+   text "0 of 0 packed" at 16,132 108x20
+   text "Removed Charger." at 16,174 140x20
+   text "Write a name first." at 16,263 138x20
+   text "Only what is missing" at 16,303 155x20
+   button "Put it back" at 164,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,298 370x31
+
+29. Press "Put it back"
+   text "My bag" at 16,78 115x40
+   text "0 of 1 packed" at 16,132 105x20
+   text "Write a name first." at 16,215 138x20
+   text "Only what is missing" at 16,255 155x20
+   text "Charger" at 32,306 105x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,306 105x20
+   button "Remove Charger" at 308,306 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,249 370x30
+
+30. Close the app and open it again
+   text "My bag" at 16,78 115x40
+   text "0 of 1 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+31. Write a very long name and press the return key
+   text "My bag" at 16,78 115x40
+   text "0 of 2 packed" at 16,132 107x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   text "The long blue charging cable for the old camera and its spare plug" at 32,315 268x64
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   button "The long blue charging cable for the old camera and its spare plug, not packed" at 32,315 268x64
+   button "Remove The long blue charging cable for the old camera and its spare plug" at 308,337 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+32. Press Remove at the very long name
+   text "My bag" at 16,78 115x40
+   text "0 of 1 packed" at 16,132 105x20
+   text "Removed The long blue charging cable for the old camera and its spare plug." at 16,167 254x64
+   text "Only what is missing" at 16,299 155x20
+   text "Charger" at 32,350 105x20
+   button "Put it back" at 278,182 104x34
+   button "Add" at 331,245 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,350 105x20
+   button "Remove Charger" at 308,350 61x20
+   field "" = "One more thing" at 16,245 307x33
+   switch "Only what is missing" = "0" at 16,293 370x31
+
+33. Write "Socks" and press the return key
+   text "My bag" at 16,78 115x40
+   text "0 of 2 packed" at 16,132 107x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   text "Socks" at 32,316 90x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   button "Socks, not packed" at 32,316 90x20
+   button "Remove Socks" at 308,316 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+34. Press Charger
+   text "My bag" at 16,78 115x40
+   text "1 of 2 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   text "Socks" at 32,316 90x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   button "Socks, not packed" at 32,316 90x20
+   button "Remove Socks" at 308,316 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31
+
+35. Press Remove at Socks
+   text "My bag" at 16,78 115x40
+   text "1 of 1 packed" at 16,132 102x20
+   text "Removed Socks." at 16,174 126x20
+   text "Only what is missing" at 16,269 155x20
+   text "Charger" at 32,320 105x20
+   button "Put it back" at 150,167 104x34
+   button "Add" at 331,215 54x34
+   button "Unpack all" at 16,803 79x20
+   button "Charger, packed" at 32,320 105x20
+   button "Remove Charger" at 308,320 61x20
+   field "" = "One more thing" at 16,215 307x34
+   switch "Only what is missing" = "0" at 16,263 370x31
+
+36. Press Unpack all
+   text "My bag" at 16,78 115x40
+   text "0 of 1 packed" at 16,132 105x20
+   text "Only what is missing" at 16,220 155x20
+   text "Charger" at 32,272 105x20
+   button "Add" at 331,167 54x34
+   button "Unpack all" at 16,803 79x20, can't be pressed
+   button "Charger, not packed" at 32,272 105x20
+   button "Remove Charger" at 308,272 61x20
+   field "" = "One more thing" at 16,167 307x34
+   switch "Only what is missing" = "0" at 16,215 370x31

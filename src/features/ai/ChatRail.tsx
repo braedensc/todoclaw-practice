@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { ChatController } from './use-chat-controller'
 import { ChatConversation } from './ChatConversation'
 import type { ChatView } from './ChatConversation'
@@ -54,10 +55,32 @@ export function ChatRail({
   // CLOSED where visualViewport is unsupported, so a mouse-driven desktop keeps its static layout.
   const kb = useKeyboardViewport(open)
 
+  // Closed, the rail is only moved off screen, so `inert` (below) takes it out of the Tab order.
+  // That would drop a focus still inside it, so hand it back to whatever opened the rail, or to the
+  // page's main part if that is gone.
+  const railRef = useRef<HTMLElement>(null)
+  const openerRef = useRef<Element | null>(null)
+  useLayoutEffect(() => {
+    if (open) {
+      openerRef.current = document.activeElement
+      return
+    }
+    if (!railRef.current?.contains(document.activeElement)) return
+    const opener = openerRef.current
+    if (opener instanceof HTMLElement && opener !== document.body) {
+      opener.focus({ preventScroll: true })
+      if (document.activeElement === opener) return
+    }
+    document.querySelector('main')?.focus({ preventScroll: true })
+  }, [open])
+
   return (
     <aside
+      ref={railRef}
       aria-label="Chat"
       aria-hidden={!open}
+      // React 18.3 has no `inert` prop and passes it through only as text, so: '' or absent.
+      {...(open ? {} : { inert: '' })}
       className={
         // Normally z-40 (under the z-50 modal band). While grid-only mode is up (`raised`), the
         // z-50 fullscreen grid overlay would bury the rail, and chat must stay reachable in every

@@ -303,10 +303,12 @@ function AppShell() {
             freed (B2). */}
         {/* The bottom nav is now an in-flow flex child (below), not a fixed overlay, so the content
             column no longer needs a pb-28 spacer to clear it. */}
-        <div
+        <main
           // The column's own padding is background too — same exact-target rule as the wrapper above.
           {...{ [BACKGROUND_DISMISS_ATTR]: true }}
-          className="mx-auto max-w-3xl p-6 wide:max-w-[1280px]"
+          // Focusable by script only: where ChatRail puts the focus when its opener is gone.
+          tabIndex={-1}
+          className="mx-auto max-w-3xl p-6 focus:outline-none wide:max-w-[1280px]"
         >
           {/* Home vs. an overlay. 'home' renders the header, plan, inline reminders, and work area.
               The 'chat' route is home + the chat overlay — a notification tap must land on the main
@@ -858,7 +860,7 @@ function AppShell() {
               {route === 'home' && <RotateGridHint onOpenGrid={enterGridOnly} />}
             </>
           )}
-        </div>
+        </main>
       </div>
 
       {/* The thumb-zone bottom nav — the flex column's last in-flow child (mobile only), so it

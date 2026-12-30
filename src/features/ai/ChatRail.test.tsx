@@ -96,6 +96,47 @@ describe('ChatRail', () => {
     })
   })
 
+  describe('the keyboard', () => {
+    // jsdom does not act on `inert`, so only the attribute can be checked here.
+    it('marks the rail inert while it is closed, and only then', () => {
+      const { rerender } = render(<ControlledRail onClose={onClose} open={false} />)
+      expect(screen.getByLabelText('Chat')).toHaveAttribute('inert')
+      rerender(<ControlledRail onClose={onClose} open />)
+      expect(screen.getByLabelText('Chat')).not.toHaveAttribute('inert')
+    })
+
+    function Opener({ goesAway = false }: { goesAway?: boolean }) {
+      const [open, setOpen] = useState(false)
+      return (
+        <main tabIndex={-1}>
+          {!(goesAway && open) && <button onClick={() => setOpen(true)}>Open it</button>}
+          <ControlledRail onClose={() => setOpen(false)} open={open} />
+        </main>
+      )
+    }
+
+    function openThenClose() {
+      const opener = screen.getByText('Open it')
+      opener.focus()
+      fireEvent.click(opener)
+      const close = screen.getByLabelText('Close chat')
+      close.focus()
+      fireEvent.click(close)
+    }
+
+    it('returns the focus to the button that opened the chat', () => {
+      render(<Opener />)
+      openThenClose()
+      expect(screen.getByText('Open it')).toHaveFocus()
+    })
+
+    it('puts the focus on the main part if that button is gone', () => {
+      render(<Opener goesAway />)
+      openThenClose()
+      expect(screen.getByRole('main')).toHaveFocus()
+    })
+  })
+
   describe('press-the-background to dismiss', () => {
     it('closes when the page background is pressed', () => {
       render(

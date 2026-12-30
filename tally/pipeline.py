@@ -41,7 +41,7 @@ def run(settings, stalls, day, send=True):
         rejected = rejects.write(settings.reports / "rejects.csv", broken)
         rates.fill_missing(store, settings.rates_key)
         store.export_ledger(settings.data / "ledger.csv")
-        path, weeks = report.write(settings.reports, store, stalls, day, rejected)
+        path, weeks = report.write(settings.reports, store, stalls, day, broken)
     finally:
         store.close()
 

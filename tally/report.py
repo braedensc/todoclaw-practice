@@ -1,7 +1,7 @@
 """The weekly report, as Markdown to read and CSV to paste into a sheet."""
 
 import csv
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -52,7 +52,11 @@ def top_items(items, count=5):
     return ranked[:count]
 
 
-def markdown(weeks, items, day, reject_count):
+def _rows(count):
+    return f"{count} {'row' if count == 1 else 'rows'}"
+
+
+def markdown(weeks, items, day, rejects=()):
     first, _ = week_of(day)
     dates = [first + timedelta(days=n) for n in range((day - first).days + 1)]
     out = [f"# Week {week_label(day)}", "",
@@ -84,18 +88,20 @@ def markdown(weeks, items, day, reject_count):
         for (stall, item), (qty, eur) in best:
             out.append(f"- {item} ({stall}): {qty} for {format_cents(eur)}")
 
-    if reject_count:
-        noun = "row" if reject_count == 1 else "rows"
-        out += ["", f"{reject_count} {noun} could not be read, see rejects.csv."]
+    if rejects:
+        out += ["", f"{_rows(len(rejects))} could not be read, see rejects.csv.", ""]
+        per_stall = Counter(r.stall for r in rejects)
+        out += [f"- {w.name}: {_rows(per_stall[w.slug])}"
+                for w in weeks if per_stall[w.slug]]
     return "\n".join(out) + "\n"
 
 
-def write(folder, store, stalls, day, reject_count):
+def write(folder, store, stalls, day, rejects=()):
     folder.mkdir(parents=True, exist_ok=True)
     weeks, items = summarise(store, stalls, day)
     label = week_label(day)
     md_path = folder / f"{label}.md"
-    md_path.write_text(markdown(weeks, items, day, reject_count), encoding="utf-8")
+    md_path.write_text(markdown(weeks, items, day, rejects), encoding="utf-8")
     with open(folder / f"{label}.csv", "w", newline="", encoding="utf-8") as fh:
         out = csv.writer(fh, lineterminator="\n")
         out.writerow(["day", "stall", "eur"])

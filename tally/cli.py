@@ -63,7 +63,7 @@ def main(argv=None):
         if args.command == "report":
             store = Store(settings.database)
             try:
-                path, _ = report.write(settings.reports, store, stalls, day, 0)
+                path, _ = report.write(settings.reports, store, stalls, day)
             finally:
                 store.close()
             print(path)

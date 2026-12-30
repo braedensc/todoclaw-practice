@@ -1,0 +1,13 @@
+click Night 1
+walk lantern 3
+hold space 1
+walk lantern 2
+hold space 1
+wait 5
+walk barrel
+hold space 3
+tend
+click Next night
+wait 4
+tap escape
+click Back to the title

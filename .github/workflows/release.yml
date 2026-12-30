@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT: "4.8"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get Godot and the export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT}-stable
+          wget -q $base/Godot_v${GODOT}-stable_linux.x86_64.zip
+          wget -q $base/Godot_v${GODOT}-stable_export_templates.tpz
+          unzip -q Godot_v${GODOT}-stable_linux.x86_64.zip
+          mv Godot_v${GODOT}-stable_linux.x86_64 "$HOME/godot"
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT}.stable
+          unzip -q -j Godot_v${GODOT}-stable_export_templates.tpz -d ~/.local/share/godot/export_templates/${GODOT}.stable
+          rm Godot_v*
+
+      - name: Export
+        run: |
+          mkdir -p build/linux build/windows build/mac
+          "$HOME/godot" --headless --import
+          "$HOME/godot" --headless --export-release Linux
+          "$HOME/godot" --headless --export-release Windows
+          "$HOME/godot" --headless --export-release Mac
+
+      - name: Zip
+        run: |
+          cd build
+          zip -q -j lantern-linux.zip linux/*
+          zip -q -j lantern-windows.zip windows/*
+          mv mac/lantern.zip lantern-mac.zip
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/lantern-*.zip --generate-notes

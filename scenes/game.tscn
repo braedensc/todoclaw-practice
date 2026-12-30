@@ -1,0 +1,54 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/coast.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/keeper.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="4"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="5"]
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Coast" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Posts" type="Node2D" parent="."]
+
+[node name="Ships" type="Node2D" parent="."]
+
+[node name="Keeper" parent="." instance=ExtResource("3")]
+
+[node name="Hud" parent="." instance=ExtResource("4")]
+
+[node name="Pause" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 2
+script = ExtResource("5")
+
+[node name="Shade" type="ColorRect" parent="Pause"]
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0, 0, 0, 0.55)
+
+[node name="Panel" type="PanelContainer" parent="Pause"]
+offset_left = 360.0
+offset_top = 190.0
+offset_right = 600.0
+offset_bottom = 330.0
+
+[node name="Box" type="VBoxContainer" parent="Pause/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="GoOn" type="Button" parent="Pause/Panel/Box"]
+layout_mode = 2
+text = "Go on"
+
+[node name="Again" type="Button" parent="Pause/Panel/Box"]
+layout_mode = 2
+text = "Start the night again"
+
+[node name="Leave" type="Button" parent="Pause/Panel/Box"]
+layout_mode = 2
+text = "Back to the title"

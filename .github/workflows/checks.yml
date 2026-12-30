@@ -1,0 +1,23 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: ["chore/lantern-main"]
+
+permissions:
+  contents: read
+
+jobs:
+  opens:
+    name: The game opens
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot and read every scene and script
+        run: |
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          sh tools/try/set-up.sh
+      - name: Play the first night
+        run: sh tools/try/play.sh first-night none

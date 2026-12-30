@@ -1,0 +1,10 @@
+tap down
+tap enter
+tap escape
+click Back to the title
+click Night 5
+click Night 4
+wait 12
+tap escape
+click Back to the title
+click Quit

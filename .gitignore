@@ -1,0 +1,6 @@
+.godot/
+build/
+*.tmp
+tools/try/.godot-bin/
+tools/try/.home/
+tools/try/.out/

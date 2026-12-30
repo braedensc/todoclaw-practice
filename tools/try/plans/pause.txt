@@ -1,0 +1,11 @@
+click Night 1
+wait 5
+tap escape
+wait 8
+tap p
+wait 2
+pad start
+click Start the night again
+tap escape
+click Go on
+wait 2

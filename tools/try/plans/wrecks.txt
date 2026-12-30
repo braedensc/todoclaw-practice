@@ -1,0 +1,7 @@
+click Night 1
+wait 15.2
+dawn
+click This night again
+wait 2
+tap escape
+click Back to the title

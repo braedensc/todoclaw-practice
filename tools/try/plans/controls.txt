@@ -1,0 +1,11 @@
+click Night 1
+hold a 1
+hold w 1
+hold d 1
+hold s 0.5
+hold left 1
+stick 0 -1 0.5
+walk lantern 3
+hold e 1
+walk lantern 2
+pad a 1

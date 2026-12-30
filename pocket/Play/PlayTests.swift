@@ -24,6 +24,29 @@ final class PlayTests: XCTestCase {
         step("Press Remove at Passport") { press("Remove Passport") }
         step("Close the app and open it again") { app.terminate(); app.launch() }
         step("Press Unpack all") { press("Unpack all") }
+        let long = "The long blue charging cable for the old camera and its spare plug"
+        step("Press Charger") { press("Charger, not packed") }
+        step("Press Remove at Charger, which is packed") { press("Remove Charger") }
+        step("Press \"Put it back\"") { press("Put it back") }
+        step("Turn on \"Only what is missing\"") { turnOnlyMissing() }
+        step("Press Remove at Sun hat") { press("Remove Sun hat") }
+        step("Press \"Put it back\"") { press("Put it back") }
+        step("Turn \"Only what is missing\" off") { turnOnlyMissing() }
+        step("Press Remove at Book") { press("Remove Book") }
+        step("Press Remove at Toothbrush") { press("Remove Toothbrush") }
+        step("Press Add with nothing in the field") { press("Add") }
+        step("Press Sun hat, which packs it") { press("Sun hat, not packed") }
+        step("Press Remove at Sun hat") { press("Remove Sun hat") }
+        step("Press Charger, which unpacks it") { press("Charger, packed") }
+        step("Press Remove at Charger, the last thing") { press("Remove Charger") }
+        step("Press \"Put it back\"") { press("Put it back") }
+        step("Close the app and open it again") { app.terminate(); app.launch() }
+        step("Write a very long name and press the return key") { write(long + "\n") }
+        step("Press Remove at the very long name") { press("Remove \(long)") }
+        step("Write \"Socks\" and press the return key") { write("Socks\n") }
+        step("Press Charger") { press("Charger, not packed") }
+        step("Press Remove at Socks") { press("Remove Socks") }
+        step("Press Unpack all") { press("Unpack all") }
         try log.write(to: out.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8)
     }
 

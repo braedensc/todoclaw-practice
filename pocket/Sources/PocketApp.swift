@@ -20,6 +20,12 @@ struct BagView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("My bag").font(.largeTitle.bold())
             Text("\(bag.packed) of \(bag.things.count) packed").font(.headline).foregroundStyle(.secondary)
+            if let removed = bag.removed {
+                HStack {
+                    Text(verbatim: "Removed \(removed.thing.name).")
+                    Button("Put it back") { bag.putBack() }.buttonStyle(.bordered)
+                }
+            }
             HStack {
                 TextField("One more thing", text: $name)
                     .textFieldStyle(.roundedBorder)

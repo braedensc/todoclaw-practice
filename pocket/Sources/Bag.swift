@@ -11,6 +11,8 @@ struct Thing: Identifiable, Codable, Equatable {
 final class Bag: ObservableObject {
     @Published private(set) var things: [Thing] { didSet { keep() } }
     @Published private(set) var says = ""
+    /// The thing that can be put back, and where it stood. Not kept on the phone, so it is gone when the app opens again.
+    @Published private(set) var removed: (thing: Thing, at: Int)?
     private let store = UserDefaults.standard
 
     init() {
@@ -35,6 +37,7 @@ final class Bag: ObservableObject {
             return false
         }
         things.append(Thing(name: name))
+        removed = nil
         says = ""
         return true
     }
@@ -42,14 +45,24 @@ final class Bag: ObservableObject {
     func turn(_ thing: Thing) {
         guard let at = things.firstIndex(where: { $0.id == thing.id }) else { return }
         things[at].packed.toggle()
+        removed = nil
     }
 
     func remove(_ thing: Thing) {
-        things.removeAll { $0.id == thing.id }
+        guard let at = things.firstIndex(where: { $0.id == thing.id }) else { return }
+        removed = (things.remove(at: at), at)
+    }
+
+    /// The last removed thing goes back to where it stood, packed or not as it was.
+    func putBack() {
+        guard let last = removed else { return }
+        things.insert(last.thing, at: last.at)
+        removed = nil
     }
 
     func unpack() {
         for at in things.indices { things[at].packed = false }
+        removed = nil
     }
 
     private func keep() {

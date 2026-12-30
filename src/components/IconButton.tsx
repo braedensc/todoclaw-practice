@@ -50,7 +50,8 @@ const BASE =
   'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border text-lg leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 wide:h-8 wide:w-8 wide:text-base'
 
 const VARIANTS: Record<IconButtonVariant, string> = {
-  neutral: 'border-border-strong text-muted hover:bg-bg hover:text-ink',
+  // Ink at 20%, not the frame grey: in dark mode that grey all but vanishes on a tinted card.
+  neutral: 'border-ink/20 text-muted hover:bg-bg hover:text-ink',
   success:
     'border-primary/50 text-muted hover:border-primary hover:bg-primary/10 hover:text-primary',
   danger: 'border-danger/50 text-muted hover:border-danger hover:bg-danger/10 hover:text-danger',

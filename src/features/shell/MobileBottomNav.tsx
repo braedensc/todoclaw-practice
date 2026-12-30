@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { PawPrint } from '../../components/PawPrint'
 import type { AppRoute } from '../../lib/route'
 
 // MobileBottomNav — the thumb-zone bottom bar for the phone shell (Concept D). Home and Done are
@@ -35,7 +37,8 @@ function NavItem({
   badge = false,
   tour,
 }: {
-  glyph: string
+  /** Takes the button's text colour: a text symbol or a `currentColor` drawing, not an emoji. */
+  glyph: ReactNode
   label: string
   onClick: () => void
   /** Subtle "primary action" hint — a faint accent ring on just the ✚ glyph (the "Add" tab). */
@@ -132,11 +135,12 @@ export function MobileBottomNav({
     >
       <NavItem glyph="⌂" label="Home" onClick={onHome} active={route === 'home'} />
       <NavItem glyph="✚" label="Add" onClick={onAdd} primary tour="nav-add" />
-      {/* 🐾 is BabyClaw's identity mark app-wide (add-sheet toggle, Settings) — the chat IS him, and
-          IS the inbox now, so the unread plan/recap dot rides on this tab. */}
+      {/* The paw is BabyClaw's identity mark — the chat IS him, and IS the inbox now, so the unread
+          plan/recap dot rides on this tab. Drawn rather than the 🐾 emoji, whose own dark brown
+          all but disappears on the dark bar. */}
       {onChat && (
         <NavItem
-          glyph="🐾"
+          glyph={<PawPrint className="h-5 w-5" />}
           label="Chat"
           onClick={onChat}
           active={route === 'chat'}

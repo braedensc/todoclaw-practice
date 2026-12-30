@@ -52,7 +52,9 @@ describe('IconButton', () => {
       </IconButton>,
     )
     const btn = screen.getByRole('button', { name: 'Edit' })
-    expect(btn.className).toContain('border-border-strong')
+    // Not the app's frame grey: in dark mode that all but vanishes on a tinted card.
+    expect(btn.className).not.toContain('border-border-strong')
+    expect(btn.className).toContain('border-ink/20')
     expect(btn.className).toContain('hover:text-ink')
   })
 

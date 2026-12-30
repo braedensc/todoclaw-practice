@@ -53,6 +53,13 @@ describe('MobileBottomNav', () => {
     }
   })
 
+  it('draws the Chat paw instead of using an emoji, so it takes the text colour', () => {
+    setup()
+    const chat = screen.getByRole('button', { name: 'Chat' })
+    expect(chat.querySelector('svg')).toHaveAttribute('fill', 'currentColor')
+    expect(chat.textContent).toBe('Chat')
+  })
+
   it('marks the active route as the current tab', () => {
     setup('done')
     expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-current', 'page')

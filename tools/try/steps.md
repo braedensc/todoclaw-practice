@@ -18,5 +18,6 @@ For something the steps don't name, write a file with one of these a line and gi
 10. Run `sh tools/try/play.sh storm open`. Comes back: night 5 is open. "A gust!" comes up every 13 seconds (13s, 26s, 39s and on), and at 13s it blows lantern 1 out. In `003-tend.png` the ship that is coming in has a thin line to its lantern. All 12 get past: "A", "2 still burning at dawn, 70 oil left".
 11. Run `sh tools/try/play.sh restart broken`. Comes back: the game starts anyway, with no grades and only night 1 open. The log ends with a warning "Could not read user://best.cfg".
 12. Run `sh tools/try/play.sh wrecks some`. Comes back: the same night ends in "D" without "Your best so far!", and the title still shows [A] for night 1: a worse night doesn't replace a better grade.
+13. Run `sh tools/try/play.sh low-oil open`. Comes back: on night 5, lighting lanterns 3, 4 and 2 leaves "oil 28", with the top line as usual. Lighting lantern 5 makes it "oil 4, too little to light" and the oil bar turns red. It stays so while the night's 12 ships come in (`010-wait.png`, nothing in the top line touches). At the barrel a short fill gives "oil 20, too little to light", still red (`012-hold.png`), and a little more gives "oil 31" with the usual bar (`013-hold.png`).
 
 May differ each time: nothing in the log; in the pictures nothing that matters.

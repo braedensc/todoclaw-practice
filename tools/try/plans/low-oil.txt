@@ -1,0 +1,13 @@
+click Night 5
+walk lantern 3
+hold space 1
+walk lantern 4
+hold space 1
+walk lantern 2
+hold space 1
+walk lantern 5
+hold space 1
+wait 75
+walk barrel
+hold space 0.3
+hold space 0.2

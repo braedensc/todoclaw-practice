@@ -13,7 +13,11 @@ var _title_left := 0.0
 
 func show_state(oil: float, saved: int, wrecked: int, total: int, burning: int) -> void:
 	oil_bar.value = oil
+	var too_little := oil < Keeper.LIGHT_COST
 	oil_label.text = "oil %d" % int(oil)
+	if too_little:
+		oil_label.text += ", too little to light"
+	oil_bar.self_modulate = Color(1.0, 0.4, 0.3) if too_little else Color.WHITE
 	ships_label.text = "safe %d   lost %d   of %d" % [saved, wrecked, total]
 	lamps_label.text = "burning %d" % burning
 

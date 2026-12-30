@@ -14,6 +14,7 @@ import { RotateGridHint } from './features/shell/RotateGridHint'
 import { MobileAddSheet } from './features/shell/MobileAddSheet'
 import { useQuadrantFocus } from './features/shell/use-quadrant-focus'
 import { useGridOnly } from './features/shell/use-grid-only'
+import { DueTodayTitle } from './features/shell/DueTodayTitle'
 import { useIsMobile } from './hooks/use-is-mobile'
 import { useTheme } from './hooks/use-theme'
 import { useLockedViewportGuard } from './hooks/use-locked-viewport-guard'
@@ -284,6 +285,7 @@ function AppShell() {
           : 'relative min-h-full w-full wide:min-h-screen'
       }
     >
+      <DueTodayTitle />
       <div
         // Page background — the gutters either side of the centered column, and any space below the
         // content. Pressing it closes the open desktop chat rail (ChatRail/useBackgroundDismiss);

@@ -3,6 +3,7 @@ import { AuthGate } from './features/auth/AuthGate'
 import { useSession } from './features/auth/use-session'
 import { recoveryLanding } from './lib/recovery-landing'
 import { useEnsureUserSchedule } from './features/schedule/use-user-schedule'
+import { DueTodayTitle } from './features/tasks/DueTodayTitle'
 import { TimezoneMismatchBanner } from './features/schedule/TimezoneMismatchBanner'
 import { RemindersInline } from './features/habits/RemindersInline'
 import { RemindersPage } from './features/habits/RemindersPage'
@@ -284,6 +285,7 @@ function AppShell() {
           : 'relative min-h-full w-full wide:min-h-screen'
       }
     >
+      <DueTodayTitle />
       <div
         // Page background — the gutters either side of the centered column, and any space below the
         // content. Pressing it closes the open desktop chat rail (ChatRail/useBackgroundDismiss);

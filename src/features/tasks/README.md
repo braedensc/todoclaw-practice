@@ -16,6 +16,9 @@ transport. (Task UI now lives in the per-view feature folders — `grid`, `list`
   - `useSoftDeleteTask()` — sets `deleted_at`. **This is the only "delete".** The migration
     grants no `DELETE` and defines no `DELETE` policy, so a hard delete from the client is
     structurally impossible — the strongest guard against accidental loss.
+- **`DueTodayTitle.tsx`** — mounted in the signed-in shell; renders nothing, and puts the number
+  of open tasks due today in front of the browser tab's name. The counting rule is
+  `countDueToday` in `src/lib/due-today.ts`.
 
 ## Out of scope here (later stages)
 

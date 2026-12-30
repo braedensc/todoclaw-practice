@@ -16,9 +16,11 @@ export function DueTodayTitle() {
   const timeZone = useTimeZone()
   const { data: tasks } = useTasks()
   const { data: daily } = useDailyState(timeZone)
-  // A tick, so the number also follows the clock: a due time passing, or midnight.
-  const now = useNow()
-  const count = tasks ? countDueToday(tasks, daily?.done ?? {}, timeZone, now) : 0
+  // A tick, so the number also follows the clock: a due time passing, or midnight. Only for the
+  // re-render: the count reads the time of this render, because an unticked chore's rewound
+  // lastDoneAt reads "due tomorrow" from a moment before the tick-off.
+  useNow()
+  const count = tasks ? countDueToday(tasks, daily?.done ?? {}, timeZone) : 0
 
   useEffect(() => {
     document.title = count > 0 ? `(${count}) ${APP_NAME}` : APP_NAME

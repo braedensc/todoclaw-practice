@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render } from '@testing-library/react'
 import App from './App'
 
 // The browser tab's due-today count, driven through the whole app. Same module stubs as
@@ -175,6 +175,10 @@ describe('browser tab title', () => {
     mockSession.mockReturnValue(signedIn)
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('puts the number of open tasks due today in front of the name', () => {
     data.tasks = [task('a', today()), task('b', today()), task('c', today())]
     render(<App />)
@@ -203,6 +207,31 @@ describe('browser tab title', () => {
     data.tasks = [...data.tasks, task('b', today())]
     rerender(<App />)
     expect(document.title).toBe('(2) TodoClaw')
+  })
+
+  it('counts an unticked chore at once, before the clock ticks again', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 2, 10, 12, 0, 0))
+    const { rerender } = render(<App />)
+
+    vi.advanceTimersByTime(5_000)
+    const lastDoneAt = new Date(Date.now() - 7 * 86_400_000).toISOString()
+    data.tasks = [{ ...task('a', null), recurring: { frequencyDays: 7, lastDoneAt } }]
+    rerender(<App />)
+    expect(document.title).toBe('(1) TodoClaw')
+  })
+
+  it('drops a task when its due time passes, with nothing else changing', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 2, 10, 12, 0, 0))
+    data.tasks = [{ ...task('a', today()), due_time: '12:01:00' }]
+    render(<App />)
+    expect(document.title).toBe('(1) TodoClaw')
+
+    act(() => {
+      vi.advanceTimersByTime(120_000)
+    })
+    expect(document.title).toBe('TodoClaw')
   })
 
   it('takes the number away on sign-out', () => {

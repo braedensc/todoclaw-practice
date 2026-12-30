@@ -23,8 +23,8 @@ import { PausedSection } from '../tasks/PausedSection'
 //
 // With `quadrantFilter` set, the SAME machinery renders one Eisenhower quadrant instead of the
 // whole list — the per-quadrant "focus" view behind the mobile dual-mode redesign. It scopes only
-// which rows RENDER; the collision-context set (`allTasks`) and recurring lookups stay the full
-// active set, so a slider commit still avoids every card, not just this quadrant's.
+// which rows RENDER; the collision-context set (`allTasks`) and recurring lookups are never
+// narrowed to it, so a slider commit still avoids the other quadrants' cards too.
 //
 // All server state comes from the shared hooks; this component owns no task data, only the
 // orchestration (filter → sort → render) and the mutation wiring it hands to each row.
@@ -143,8 +143,11 @@ export function ListView({ quadrantFilter, onMoveToQuadrant }: ListViewProps = {
   }
 
   const handleUpdateText = (id: string, text: string) => updateTask.mutate({ id, patch: { text } })
-  const handleUpdateCoords = (id: string, x: number, y: number) =>
-    updateTask.mutate({ id, patch: { x, y } })
+  // Setting a spot with the sliders places a task that was still unplaced.
+  const handleUpdateCoords = (id: string, x: number, y: number) => {
+    const staged = tasks.find((t) => t.id === id)?.staged
+    updateTask.mutate({ id, patch: staged ? { x, y, staged: false } : { x, y } })
+  }
   // Due writes go through the shared setDue so a task gaining its FIRST due time picks up the
   // user's default reminder (Settings → Task reminders), like every other schedule surface.
   const handleUpdateDue = (id: string, due: string | null, dueTime: string | null) => {
@@ -225,7 +228,9 @@ export function ListView({ quadrantFilter, onMoveToQuadrant }: ListViewProps = {
               key={task.id}
               task={task}
               rank={i + 1}
-              allTasks={active}
+              // A task being placed for the first time also steers clear of paused cards, which
+              // stand on the board too.
+              allTasks={task.staged ? live : active}
               timeZone={timeZone}
               onUpdateText={handleUpdateText}
               onUpdateCoords={handleUpdateCoords}

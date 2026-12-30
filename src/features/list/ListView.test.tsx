@@ -244,6 +244,89 @@ describe('ListView', () => {
     expect(expected).not.toEqual({ x: 0.9, y: 0.9 })
   })
 
+  // Open a row by its text and hand back its sliders and number fields.
+  function openRow(text: string) {
+    const row = screen.getByText(text).closest('li')!
+    fireEvent.click(within(row).getByText(text))
+    return {
+      urgency: within(row).getByLabelText('Urgency slider'),
+      importance: within(row).getByLabelText('Importance slider'),
+      urgencyValue: within(row).getByLabelText('Urgency value'),
+      importanceValue: within(row).getByLabelText('Importance value'),
+    }
+  }
+
+  it.each(['urgency', 'importance'] as const)(
+    'places an unplaced task when its %s slider is changed',
+    (axis) => {
+      tasksData = [makeTask({ id: 's', text: 'staged task', staged: true })]
+      renderList()
+
+      const fields = openRow('staged task')
+      fireEvent.change(fields[axis], { target: { value: '80' } })
+      fireEvent.pointerUp(fields[axis])
+
+      const expected = axis === 'urgency' ? { x: 0.8, y: 0.5 } : { x: 0.5, y: 0.8 }
+      expect(updateMutate).toHaveBeenCalledWith({
+        id: 's',
+        patch: { ...expected, staged: false },
+      })
+    },
+  )
+
+  it('places an unplaced task when a number is typed and the field is left', () => {
+    tasksData = [makeTask({ id: 's', text: 'staged task', staged: true })]
+    renderList()
+
+    const { urgencyValue } = openRow('staged task')
+    fireEvent.change(urgencyValue, { target: { value: '20' } })
+    fireEvent.blur(urgencyValue)
+
+    expect(updateMutate).toHaveBeenCalledWith({
+      id: 's',
+      patch: { x: 0.2, y: 0.5, staged: false },
+    })
+  })
+
+  it('writes nothing when an unplaced task is opened and its fields are passed through', () => {
+    tasksData = [makeTask({ id: 's', text: 'staged task', staged: true })]
+    renderList()
+
+    const fields = openRow('staged task')
+    for (const slider of [fields.urgency, fields.importance]) {
+      fireEvent.keyUp(slider, { key: 'Tab' })
+      fireEvent.pointerUp(slider)
+    }
+    fireEvent.blur(fields.urgencyValue)
+    fireEvent.blur(fields.importanceValue)
+
+    expect(updateMutate).not.toHaveBeenCalled()
+  })
+
+  it('keeps a newly placed task off a paused card that stands on the board', () => {
+    const paused = makeTask({
+      id: 'p',
+      text: 'paused task',
+      x: 0.8,
+      y: 0.5,
+      start_date: '2999-01-01',
+    })
+    const staged = makeTask({ id: 's', text: 'staged task', staged: true })
+    tasksData = [paused, staged]
+    renderList()
+
+    const { urgency } = openRow('staged task')
+    fireEvent.change(urgency, { target: { value: '80' } })
+    fireEvent.pointerUp(urgency)
+
+    const expected = resolveCollision(0.8, 0.5, [paused], 's', { timeZone: 'UTC' })
+    expect(expected).not.toEqual({ x: 0.8, y: 0.5 })
+    expect(updateMutate).toHaveBeenCalledWith({
+      id: 's',
+      patch: { ...expected, staged: false },
+    })
+  })
+
   it('shows an "unplaced" badge for not-yet-placed (staged) tasks', () => {
     tasksData = [makeTask({ id: 's', text: 'staged task', staged: true })]
     renderList()

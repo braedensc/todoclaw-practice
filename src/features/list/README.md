@@ -33,7 +33,9 @@ due-soon bonus (`src/lib/scoring.ts`).
 Sliders/number inputs drive **local** state so the badge and thumb track live, but x/y are
 only **committed on pointer-up / blur** — never on every input event (the grid must not jump
 while you adjust). On commit, `ListRow` runs `resolveCollision(x, y, allTasks, id)`
-(`src/lib/collision.ts`) and writes the non-overlapping spot via `useUpdateTask`. The date
+(`src/lib/collision.ts`) and writes the non-overlapping spot via `useUpdateTask`. For an
+unplaced (`staged`) task the same write sets `staged: false`, which places it on the grid; it
+happens only if a number changed, so tabbing through the fields places nothing. The date
 picker commits `due` on change.
 
 ## Done control (normal vs. recurring)

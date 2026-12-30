@@ -77,7 +77,13 @@ export function ExpandedRow({
   // Badge tracks the LIVE local values, so it updates as the sliders move (parity spec).
   const live = quadrantMeta(toData(xPct), toData(yPct))
 
-  const commit = () => onCommitCoords(toData(xPct), toData(yPct))
+  // A commit fires on every release, key-up and blur, changed or not. An unplaced task is placed
+  // by it, so for one of those only a changed number may commit: tabbing through places nothing.
+  const commit = () => {
+    const unchanged = xPct === toPercent(task.x ?? 0.5) && yPct === toPercent(task.y ?? 0.5)
+    if (task.staged && unchanged) return
+    onCommitCoords(toData(xPct), toData(yPct))
+  }
 
   // Below 720px this panel is the ONLY editor — thumb-sized schedule controls there.
   const isMobile = useIsMobile()

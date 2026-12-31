@@ -17,7 +17,8 @@ import type { History } from '../../types/history'
 import type { Task } from '../../types/task'
 
 // Done tab: the completion history, newest-first, split into the days of the user's saved time
-// zone. The query already orders by completed_at desc, so grouping keeps its order. Each row is a
+// zone. The query already orders by completed_at desc, so grouping keeps its order. Beside each day
+// stands how many rows are listed under it. Each row is a
 // mini grid-card: its left accent is the task's quadrant color (from x/y), plus a recurring
 // indicator when applicable — so a completion reads like the card it came from. A row whose task
 // has a due date says "was due …" after the time, in plain grey: a finished task can't be overdue.
@@ -266,11 +267,19 @@ export function DoneView({ onClose, bare = false }: { onClose?: () => void; bare
         ) : (
           <div className="space-y-3">
             {[...days].map(([day, dayEntries]) => (
-              <div key={day}>
+              <div key={day} className="flex flex-wrap items-baseline gap-x-1">
                 <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">
                   {formatDayHeading(day, today)}
                 </h3>
-                <ul className="space-y-2">
+                {/* Beside the heading, not in it, so the heading stays the day's name. Shown as
+                    "· 3", read out as ", 3 tasks". */}
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">
+                  <span aria-hidden>· {dayEntries.length}</span>
+                  <span className="sr-only">
+                    , {dayEntries.length} {dayEntries.length === 1 ? 'task' : 'tasks'}
+                  </span>
+                </p>
+                <ul className="w-full min-w-0 space-y-2">
                   {dayEntries.map((entry) => {
                     const task = entry.task_id ? liveTaskById.get(entry.task_id) : undefined
                     return (

@@ -10,7 +10,9 @@ Done tab + the Done data layer (history table + atomic `daily_state` merge RPCs)
   keyboard starts inside, Tab and Shift+Tab stay inside, Escape closes it and focus then returns to
   where it was, except that the delete question handles the keys while it is open. Renders `useHistory()` newest-first as
   mini grid-cards. The list is grouped by day, and a day is the user's own: the day headings and
-  the time in each row follow the time zone saved in their settings. In a card, the row's left
+  the time in each row follow the time zone saved in their settings. Beside each day heading stands
+  the number of completions listed under it (`· 3`, read out as `, 3 tasks`); it is outside the
+  heading, so the heading is still the day's name. In a card, the row's left
   accent is the live task's quadrant color (from x/y), plus a recurring indicator when the task has
   one. A task with a due date also says `was due Dec 20` after the time (with the year if it is not
   this year); a recurring chore does not, because its date is only a reminder anchor. **Restore**
